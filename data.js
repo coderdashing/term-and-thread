@@ -323,6 +323,12 @@ const MAJORS_DATA = {
     icon: "🏛️",
     totalCredits: 122,
     minGPA: 2.2,
+    dashboard: {
+      title: "Aurelia Dashboard",
+      subtitle: "Track your semester progress from the home page.",
+      defaultView: "semester",
+      showTermSelector: true
+    },
     categories: {
       core: {
         label: "Foundational Core Courses",
@@ -392,28 +398,28 @@ const COURSE_DIFFICULTY = {
 // ===== COLLEGES DATABASE =====
 const COLLEGES_DATA = [
   // --- Semester schools ---
-  { id: "mit", name: "MIT", location: "Cambridge, MA", system: "semester", terms: ["Spring", "Fall"] },
-  { id: "stanford", name: "Stanford University", location: "Stanford, CA", system: "quarter", terms: ["Autumn", "Winter", "Spring", "Summer"] },
-  { id: "uc_berkeley", name: "UC Berkeley", location: "Berkeley, CA", system: "semester", terms: ["Spring", "Fall"] },
-  { id: "caltech", name: "Caltech", location: "Pasadena, CA", system: "quarter", terms: ["Fall", "Winter", "Spring"] },
-  { id: "harvard", name: "Harvard University", location: "Cambridge, MA", system: "semester", terms: ["Spring", "Fall"] },
-  { id: "carnegie", name: "Carnegie Mellon University", location: "Pittsburgh, PA", system: "semester", terms: ["Spring", "Fall"] },
-  { id: "georgia_tech", name: "Georgia Tech", location: "Atlanta, GA", system: "semester", terms: ["Spring", "Summer", "Fall"] },
-  { id: "michigan", name: "University of Michigan", location: "Ann Arbor, MI", system: "semester", terms: ["Winter", "Fall"] },
-  { id: "ucla", name: "UCLA", location: "Los Angeles, CA", system: "quarter", terms: ["Fall", "Winter", "Spring", "Summer"] },
-  { id: "ucsd", name: "UC San Diego", location: "San Diego, CA", system: "quarter", terms: ["Fall", "Winter", "Spring", "Summer"] },
-  { id: "usc", name: "USC", location: "Los Angeles, CA", system: "semester", terms: ["Spring", "Fall"] },
-  { id: "uw", name: "University of Washington", location: "Seattle, WA", system: "quarter", terms: ["Autumn", "Winter", "Spring", "Summer"] },
-  { id: "purdue", name: "Purdue University", location: "West Lafayette, IN", system: "semester", terms: ["Spring", "Fall"] },
-  { id: "ut_austin", name: "UT Austin", location: "Austin, TX", system: "semester", terms: ["Spring", "Summer", "Fall"] },
-  { id: "nyu", name: "New York University", location: "New York, NY", system: "semester", terms: ["Spring", "Summer", "Fall"] },
-  { id: "boston_u", name: "Boston University", location: "Boston, MA", system: "semester", terms: ["Spring", "Fall"] },
-  { id: "northwestern", name: "Northwestern University", location: "Evanston, IL", system: "quarter", terms: ["Fall", "Winter", "Spring", "Summer"] },
-  { id: "duke", name: "Duke University", location: "Durham, NC", system: "semester", terms: ["Spring", "Fall"] },
-  { id: "columbia", name: "Columbia University", location: "New York, NY", system: "semester", terms: ["Spring", "Fall"] },
-  { id: "cornell", name: "Cornell University", location: "Ithaca, NY", system: "semester", terms: ["Spring", "Fall"] },
-  { id: "other_semester", name: "Other (Semester)", location: "Custom", system: "semester", terms: ["Spring", "Fall"] },
-  { id: "other_quarter", name: "Other (Quarter)", location: "Custom", system: "quarter", terms: ["Fall", "Winter", "Spring"] },
+  { id: "mit", name: "MIT", location: "Cambridge, MA", system: "semester", terms: ["Spring", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "stanford", name: "Stanford University", location: "Stanford, CA", system: "quarter", terms: ["Autumn", "Winter", "Spring", "Summer"], dashboard: { enabled: true, view: "semester" } },
+  { id: "uc_berkeley", name: "UC Berkeley", location: "Berkeley, CA", system: "semester", terms: ["Spring", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "caltech", name: "Caltech", location: "Pasadena, CA", system: "quarter", terms: ["Fall", "Winter", "Spring"], dashboard: { enabled: true, view: "semester" } },
+  { id: "harvard", name: "Harvard University", location: "Cambridge, MA", system: "semester", terms: ["Spring", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "carnegie", name: "Carnegie Mellon University", location: "Pittsburgh, PA", system: "semester", terms: ["Spring", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "georgia_tech", name: "Georgia Tech", location: "Atlanta, GA", system: "semester", terms: ["Spring", "Summer", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "michigan", name: "University of Michigan", location: "Ann Arbor, MI", system: "semester", terms: ["Winter", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "ucla", name: "UCLA", location: "Los Angeles, CA", system: "quarter", terms: ["Fall", "Winter", "Spring", "Summer"], dashboard: { enabled: true, view: "semester" } },
+  { id: "ucsd", name: "UC San Diego", location: "San Diego, CA", system: "quarter", terms: ["Fall", "Winter", "Spring", "Summer"], dashboard: { enabled: true, view: "semester" } },
+  { id: "usc", name: "USC", location: "Los Angeles, CA", system: "semester", terms: ["Spring", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "uw", name: "University of Washington", location: "Seattle, WA", system: "quarter", terms: ["Autumn", "Winter", "Spring", "Summer"], dashboard: { enabled: true, view: "semester" } },
+  { id: "purdue", name: "Purdue University", location: "West Lafayette, IN", system: "semester", terms: ["Spring", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "ut_austin", name: "UT Austin", location: "Austin, TX", system: "semester", terms: ["Spring", "Summer", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "nyu", name: "New York University", location: "New York, NY", system: "semester", terms: ["Spring", "Summer", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "boston_u", name: "Boston University", location: "Boston, MA", system: "semester", terms: ["Spring", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "northwestern", name: "Northwestern University", location: "Evanston, IL", system: "quarter", terms: ["Fall", "Winter", "Spring", "Summer"], dashboard: { enabled: true, view: "semester" } },
+  { id: "duke", name: "Duke University", location: "Durham, NC", system: "semester", terms: ["Spring", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "columbia", name: "Columbia University", location: "New York, NY", system: "semester", terms: ["Spring", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "cornell", name: "Cornell University", location: "Ithaca, NY", system: "semester", terms: ["Spring", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "other_semester", name: "Other (Semester)", location: "Custom", system: "semester", terms: ["Spring", "Fall"], dashboard: { enabled: true, view: "semester" } },
+  { id: "other_quarter", name: "Other (Quarter)", location: "Custom", system: "quarter", terms: ["Fall", "Winter", "Spring"], dashboard: { enabled: true, view: "semester" } },
 ];
 
 // ===== SUGGESTED SEMESTER PLANS =====
