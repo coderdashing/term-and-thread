@@ -315,6 +315,57 @@ const MAJORS_DATA = {
         ]
       }
     }
+  },
+
+  custom_university: {
+    name: "Aurelia University",
+    dept: "Interdisciplinary Studies",
+    icon: "🏛️",
+    totalCredits: 122,
+    minGPA: 2.2,
+    categories: {
+      core: {
+        label: "Foundational Core Courses",
+        courses: [
+          { code: "AUR101", name: "University Seminar & Academic Writing", credits: 3, prereqs: [] },
+          { code: "AUR102", name: "Critical Thinking and Research", credits: 3, prereqs: [] },
+          { code: "AUR201", name: "Data Literacy", credits: 3, prereqs: ["AUR101"] },
+          { code: "AUR202", name: "Ethics and Society", credits: 3, prereqs: ["AUR102"] },
+          { code: "AUR301", name: "Applied Problem Solving", credits: 3, prereqs: ["AUR201"] },
+          { code: "AUR302", name: "Project Design Studio", credits: 3, prereqs: ["AUR201", "AUR202"] },
+          { code: "AUR401", name: "Capstone Seminar", credits: 4, prereqs: ["AUR301", "AUR302"] },
+          { code: "MATH110", name: "College Algebra", credits: 3, prereqs: [] },
+          { code: "MATH120", name: "Statistics", credits: 3, prereqs: ["MATH110"] },
+          { code: "SCI130", name: "Scientific Inquiry", credits: 4, prereqs: [] },
+          { code: "SCI230", name: "Laboratory Methods", credits: 3, prereqs: ["SCI130"] },
+          { code: "TECH140", name: "Digital Tools for Learning", credits: 2, prereqs: [] },
+        ]
+      },
+      electives: {
+        label: "University Electives (Choose 4)",
+        required: 4,
+        courses: [
+          { code: "AUR450", name: "Entrepreneurship and Innovation", credits: 3, prereqs: ["AUR301"] },
+          { code: "AUR451", name: "Environmental Sustainability", credits: 3, prereqs: ["SCI130"] },
+          { code: "AUR452", name: "Global Cultures and Communication", credits: 3, prereqs: ["AUR202"] },
+          { code: "AUR453", name: "Human-Computer Interaction", credits: 3, prereqs: ["TECH140"] },
+          { code: "AUR460", name: "Community Leadership", credits: 3, prereqs: ["AUR102"] },
+          { code: "AUR461", name: "AI for Everyday Life", credits: 3, prereqs: ["AUR201"] },
+          { code: "AUR470", name: "Creative Writing Workshop", credits: 3, prereqs: ["AUR101"] },
+          { code: "AUR480", name: "Internship Practicum", credits: 3, prereqs: ["AUR302"] },
+        ]
+      },
+      general: {
+        label: "General Education",
+        courses: [
+          { code: "ENG150", name: "College Composition II", credits: 3, prereqs: ["AUR101"] },
+          { code: "HIST101", name: "World History", credits: 3, prereqs: [] },
+          { code: "ART101", name: "Introduction to the Arts", credits: 3, prereqs: [] },
+          { code: "SOC150", name: "Social Issues in the Modern World", credits: 3, prereqs: [] },
+          { code: "GEN-ELEC", name: "Open Elective", credits: 8, prereqs: [], note: "8 credits total" },
+        ]
+      }
+    }
   }
 };
 
@@ -334,7 +385,8 @@ const COURSE_DIFFICULTY = {
   "BIO401": "hard", "CHEM201": "hard", "BIO301": "hard",
   "ME301": "hard", "ME302": "hard", "ME401": "hard",
   "NUR202": "medium", "NUR301": "hard", "NUR401": "medium",
-  "PSY201": "medium", "PSY401": "medium"
+  "PSY201": "medium", "PSY401": "medium",
+  "AUR301": "medium", "AUR302": "medium", "AUR401": "hard"
 };
 
 // ===== COLLEGES DATABASE =====
