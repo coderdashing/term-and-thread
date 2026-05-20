@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UniPath — Course Recommender</title>
+  <meta name="description" content="AI-powered university course recommender. Select your college and major, track completed courses with grades, and get smart graduation-ready recommendations." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-blob blob1"></div>
+  <div class="bg-blob blob2"></div>
+  <div class="bg-blob blob3"></div>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">🎓</div>
+        <span class="logo-text">UniPath</span>
+      </div>
+
+      <!-- College + System Info Badge -->
+      <div class="college-badge" id="college-badge" style="display:none">
+        <span id="badge-college-name">—</span>
+        <span class="system-pill" id="badge-system">Semester</span>
+      </div>
+
+      <nav class="nav-tabs">
+        <button class="nav-btn active" data-tab="planner" id="tab-planner">Course Planner</button>
+        <button class="nav-btn" data-tab="semester" id="tab-semester">Semester Plan</button>
+        <button class="nav-btn" data-tab="roadmap" id="tab-roadmap">My Roadmap</button>
+        <button class="nav-btn" data-tab="chat" id="tab-chat">
+          AI Advisor
+          <span class="chat-badge">●</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- ===== PLANNER TAB ===== -->
+    <section class="tab-content active" id="tab-content-planner">
+
+      <!-- Step 0: College Selector -->
+      <div class="card step-card" id="step-college">
+        <div class="card-header">
+          <div class="step-badge">Step 1</div>
+          <h2 class="card-title">Select Your College</h2>
+          <p class="card-subtitle">We'll automatically detect whether your school uses a semester or quarter system.</p>
+        </div>
+        <div class="college-search-wrap">
+          <input type="text" id="college-search" placeholder="🔍  Search colleges…" class="college-search-input" oninput="filterColleges(this.value)" autocomplete="off" />
+        </div>
+        <div class="college-list" id="college-list"></div>
+        <div class="selected-college-bar" id="selected-college-bar" style="display:none">
+          <div class="selected-college-info">
+            <span class="sel-college-name" id="sel-college-name"></span>
+            <span class="sel-college-location" id="sel-college-location"></span>
+          </div>
+          <div class="system-indicator" id="system-indicator">
+            <span class="system-icon" id="system-icon"></span>
+            <span id="system-label"></span>
+          </div>
+          <button class="btn-ghost" onclick="clearCollege()">Change</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Major Selector -->
+      <div class="card step-card hidden" id="step-major">
+        <div class="card-header">
+          <div class="step-badge">Step 2</div>
+          <h2 class="card-title">Select Your Major</h2>
+          <p class="card-subtitle">We'll load your graduation requirements automatically.</p>
+        </div>
+        <div class="major-grid" id="major-grid"></div>
+        <div class="selected-major-bar" id="selected-major-bar" style="display:none">
+          <div class="selected-major-info">
+            <span id="selected-major-icon"></span>
+            <span id="selected-major-name"></span>
+          </div>
+          <button class="btn-ghost" onclick="clearMajor()">Change Major</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Requirements -->
+      <div class="card step-card hidden" id="step-requirements">
+        <div class="card-header">
+          <div class="step-badge">Step 3</div>
+          <h2 class="card-title">Graduation Requirements</h2>
+          <p class="card-subtitle">Overview of courses required for your degree.</p>
+        </div>
+        <div class="req-tabs">
+          <button class="req-tab-btn active" data-req="core" onclick="switchReqTab('core')">Core Courses</button>
+          <button class="req-tab-btn" data-req="electives" onclick="switchReqTab('electives')">Electives</button>
+          <button class="req-tab-btn" data-req="general" onclick="switchReqTab('general')">Gen Ed</button>
+        </div>
+        <div class="req-content" id="req-content"></div>
+        <div class="req-progress">
+          <div class="progress-stats" id="progress-stats"></div>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 4: Courses Taken -->
+      <div class="card step-card hidden" id="step-taken">
+        <div class="card-header">
+          <div class="step-badge">Step 4</div>
+          <h2 class="card-title">Courses Taken</h2>
+          <p class="card-subtitle">Enter your completed courses and grades.</p>
+        </div>
+        <div class="add-course-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="course-select">Course</label>
+              <select id="course-select">
+                <option value="">— Select a course —</option>
+              </select>
+            </div>
+            <div class="form-group grade-group">
+              <label for="grade-select">Grade</label>
+              <select id="grade-select">
+                <option value="A+">A+</option>
+                <option value="A" selected>A</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B">B</option>
+                <option value="B-">B-</option>
+                <option value="C+">C+</option>
+                <option value="C">C</option>
+                <option value="C-">C-</option>
+                <option value="D">D</option>
+                <option value="F">F</option>
+                <option value="W">W (Withdrew)</option>
+                <option value="IP">In Progress</option>
+              </select>
+            </div>
+            <button class="btn-primary" onclick="addCourse()">+ Add Course</button>
+          </div>
+        </div>
+        <div class="taken-list" id="taken-list">
+          <div class="empty-state" id="taken-empty">
+            <div class="empty-icon">📚</div>
+            <p>No courses added yet. Start adding your completed courses above.</p>
+          </div>
+        </div>
+        <div class="gpa-banner" id="gpa-banner" style="display:none">
+          <div class="gpa-item"><span class="gpa-label">Cumulative GPA</span><span class="gpa-value" id="gpa-value">0.00</span></div>
+          <div class="gpa-item"><span class="gpa-label">Credits Completed</span><span class="gpa-value" id="credits-value">0</span></div>
+          <div class="gpa-item"><span class="gpa-label">Credits Remaining</span><span class="gpa-value" id="credits-remaining">0</span></div>
+        </div>
+        <button class="btn-primary btn-full" onclick="generateRecommendations()">✨ Get Course Recommendations</button>
+      </div>
+    </section>
+
+    <!-- ===== SEMESTER PLAN TAB ===== -->
+    <section class="tab-content" id="tab-content-semester">
+      <div class="card" id="sem-plan-card">
+        <div class="card-header">
+          <div class="sem-plan-header-row">
+            <div>
+              <h2 class="card-title">📅 Semester-by-Semester Plan</h2>
+              <p class="card-subtitle" id="sem-plan-subtitle">View your suggested course schedule and customize upcoming terms.</p>
+            </div>
+            <div class="sem-controls" id="sem-controls" style="display:none">
+              <div class="sem-view-toggle">
+                <button class="seg-btn active" data-view="suggested" onclick="setSemView('suggested', this)">Suggested</button>
+                <button class="seg-btn" data-view="custom" onclick="setSemView('custom', this)">My Plan</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty state -->
+        <div id="sem-empty" class="empty-state">
+          <div class="empty-icon">📅</div>
+          <p>Select your college and major in the <strong>Course Planner</strong> to see your term-by-term schedule.</p>
+          <button class="btn-primary" onclick="switchTab('planner')">Go to Planner</button>
+        </div>
+
+        <!-- Suggested plan view -->
+        <div id="sem-suggested-view" style="display:none">
+          <div class="sem-legend">
+            <span class="sem-legend-item"><span class="sem-dot done"></span>Completed</span>
+            <span class="sem-legend-item"><span class="sem-dot inprogress"></span>In Progress</span>
+            <span class="sem-legend-item"><span class="sem-dot pending"></span>Upcoming</span>
+            <span class="sem-legend-item"><span class="sem-dot retake"></span>Needs Retake</span>
+          </div>
+          <div class="sem-timeline" id="sem-timeline"></div>
+        </div>
+
+        <!-- Custom plan view -->
+        <div id="sem-custom-view" style="display:none">
+          <div class="custom-plan-header">
+            <p class="custom-plan-desc">Plan your own upcoming <span id="custom-term-label">semesters</span>. Add courses from the available pool to each term.</p>
+            <button class="btn-ghost" onclick="addCustomTerm()" id="add-term-btn">+ Add Term</button>
+          </div>
+          <div id="custom-terms-list"></div>
+          <div class="available-pool-section">
+            <div class="pool-title">Available Courses <span class="pool-count" id="pool-count">0</span></div>
+            <div class="pool-grid" id="course-pool"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ROADMAP TAB ===== -->
+    <section class="tab-content" id="tab-content-roadmap">
+      <div class="card" id="roadmap-card">
+        <div class="card-header">
+          <h2 class="card-title">📍 My Roadmap</h2>
+          <p class="card-subtitle">Prerequisite-aware recommendations based on your completed courses and grades.</p>
+        </div>
+        <div id="roadmap-empty" class="empty-state">
+          <div class="empty-icon">🗺️</div>
+          <p>Complete Step 4 in the Course Planner to generate your personalized roadmap.</p>
+          <button class="btn-primary" onclick="switchTab('planner')">Go to Planner</button>
+        </div>
+        <div id="roadmap-content" style="display:none">
+          <div class="roadmap-filters">
+            <span class="filter-label">Filter:</span>
+            <button class="filter-btn active" data-filter="all" onclick="filterRoadmap('all', this)">All</button>
+            <button class="filter-btn" data-filter="required" onclick="filterRoadmap('required', this)">Required</button>
+            <button class="filter-btn" data-filter="elective" onclick="filterRoadmap('elective', this)">Electives</button>
+            <button class="filter-btn" data-filter="retake" onclick="filterRoadmap('retake', this)">Retake</button>
+          </div>
+          <div id="recommendations-list"></div>
+          <div class="roadmap-legend">
+            <span class="legend-item"><span class="legend-dot priority-high"></span>High Priority</span>
+            <span class="legend-item"><span class="legend-dot priority-medium"></span>Medium</span>
+            <span class="legend-item"><span class="legend-dot priority-low"></span>Elective</span>
+            <span class="legend-item"><span class="legend-dot priority-retake"></span>Retake Suggested</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== CHAT TAB ===== -->
+    <section class="tab-content" id="tab-content-chat">
+      <div class="chat-layout">
+        <div class="chat-sidebar">
+          <div class="chat-sidebar-header">
+            <div class="advisor-avatar">🤖</div>
+            <div>
+              <div class="advisor-name">UniPath AI Advisor</div>
+              <div class="advisor-status"><span class="status-dot"></span> Online</div>
+            </div>
+          </div>
+          <div class="chat-topics">
+            <p class="topics-label">Quick Questions</p>
+            <button class="topic-chip" onclick="sendQuickQuestion(this)">What courses should I take next?</button>
+            <button class="topic-chip" onclick="sendQuickQuestion(this)">How's my GPA?</button>
+            <button class="topic-chip" onclick="sendQuickQuestion(this)">Show my graduation progress</button>
+            <button class="topic-chip" onclick="sendQuickQuestion(this)">What electives are available?</button>
+            <button class="topic-chip" onclick="sendQuickQuestion(this)">Do I need to retake any courses?</button>
+            <button class="topic-chip" onclick="sendQuickQuestion(this)">How many semesters left?</button>
+            <button class="topic-chip" onclick="sendQuickQuestion(this)">Show my semester plan</button>
+            <button class="topic-chip" onclick="sendQuickQuestion(this)">What are the hardest courses?</button>
+          </div>
+        </div>
+        <div class="chat-main">
+          <div class="chat-messages" id="chat-messages">
+            <div class="chat-msg assistant">
+              <div class="msg-avatar">🤖</div>
+              <div class="msg-bubble">
+                <p>Hi there! 👋 I'm your <strong>UniPath AI Advisor</strong>. I can help you:</p>
+                <ul>
+                  <li>Find the best courses for your next semester or quarter</li>
+                  <li>Review your term-by-term graduation plan</li>
+                  <li>Analyze your GPA and suggest improvements</li>
+                  <li>Check prerequisite readiness for specific courses</li>
+                </ul>
+                <p>Start by selecting your <strong>college and major</strong> in the Course Planner!</p>
+              </div>
+            </div>
+          </div>
+          <div class="chat-input-area">
+            <input type="text" id="chat-input" class="chat-input" placeholder="Ask me anything about your courses, GPA, or semester plan…" />
+            <button class="chat-send-btn" onclick="sendChatMessage()">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path d="M22 2L11 13" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M22 2L15 22L11 13L2 9L22 2Z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
