@@ -639,7 +639,10 @@ let _customTermCounter = 0;
 
 function initCustomTerms() {
   if (!state.selectedCollege || !state.selectedMajor) return;
-  rebuildTermsFromPlan();
+  // Start with an empty custom plan instead of pre-populating from the suggested plan
+  state.customTerms = [];
+  _customTermCounter = 0;
+  renderSemesterPlan();
 }
 
 function addCustomTerm() {
@@ -826,7 +829,7 @@ function generateChatResponse(input) {
   const isQ = college.system === 'quarter';
   const termWord = isQ ? 'quarter' : 'semester';
 
-  if (q.includes('semester plan') || q.includes('quarter plan') || q.includes('show my semester') || q.includes('show my quarter') || (q.includes('schedule') && !q.includes('credit')) || q.includes('term-by-term')) {
+  if (q.includes('semester plan') || q.includes('quarter plan') || q.includes('show my semester') || q.includes('show my quarter') || (q.includes('schedule') && !q.includes('credit')) || q.includes('my schedule')) {
     const plan = isQ ? QUARTER_PLANS[state.selectedMajor] : SEMESTER_PLANS[state.selectedMajor];
     if (!plan) return `I don't have a plan for this major yet.`;
     let currentTerm = plan.terms[0];
