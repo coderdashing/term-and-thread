@@ -15,6 +15,24 @@ function escHtml(str) {
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
+function getAcademicTermIndex(college, date = new Date()) {
+  if (!college) return 1;
+  const month = date.getMonth() + 1;
+  const map = {
+    semester: [1, 3, 8],
+    quarter: [1, 4, 7, 10],
+  };
+  const termMonths = map[college.system] || map.semester;
+  let idx = 0;
+  while (idx < termMonths.length && month >= termMonths[idx]) idx++;
+  return Math.max(1, idx);
+}
+
+function getSuggestedTermStartIndex(college, major) {
+  const termCount = (college?.system === 'quarter' ? QUARTER_PLANS : SEMESTER_PLANS)?.[major]?.terms?.length || 0;
+  return getAcademicTermIndex(college, new Date());
+}
+
 // ===== TAB NAVIGATION =====
 function switchTab(tabId) {
   document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
@@ -67,13 +85,11 @@ function selectCollege(id) {
   document.getElementById('system-label').textContent = isQ
     ? `Quarter System · ${col.terms.join(', ')}`
     : `Semester System · ${col.terms.join(', ')}`;
-  // Update header badge
   document.getElementById('college-badge').style.display = 'flex';
   document.getElementById('badge-college-name').textContent = col.name;
   const pill = document.getElementById('badge-system');
   pill.textContent = isQ ? 'Quarter' : 'Semester';
   pill.className = 'system-pill' + (isQ ? ' quarter' : '');
-  // Show step 2
   document.getElementById('step-major').classList.remove('hidden');
 }
 
@@ -127,7 +143,6 @@ function selectMajor(key) {
   document.getElementById('gpa-banner').style.display = 'none';
   document.getElementById('roadmap-empty').style.display = 'block';
   document.getElementById('roadmap-content').style.display = 'none';
-  // Init custom terms with default upcoming terms
   initCustomTerms();
 }
 
@@ -448,41 +463,39 @@ function renderSuggestedTimeline(isQ) {
   const timeline = document.getElementById('sem-timeline');
   timeline.innerHTML = '';
   const taken = state.takenCourses;
-  // Determine current term: first term with any untaken non-elective course
-  let currentTermN = plan.terms[plan.terms.length - 1].n;
-  for (const term of plan.terms) {
-    const realCodes = term.courses.filter(c => !c.startsWith('ELEC') && c !== 'GEN-ELEC');
-    const anyUndone = realCodes.some(c => !taken[c] || taken[c].grade === 'F' || taken[c].grade === 'W');
-    if (anyUndone) { currentTermN = term.n; break; }
-  }
+  const currentTermN = Math.min(plan.terms.length, getAcademicTermIndex(state.selectedCollege, new Date()));
   plan.terms.forEach(term => {
     const isCurrent = term.n === currentTermN;
+    const isPast = term.n < currentTermN;
     const block = document.createElement('div');
-    block.className = 'sem-term-block' + (isCurrent ? ' current-term' : '');
+    block.className = 'sem-term-block' + (isCurrent ? ' current-term' : '') + (isPast ? ' past-term' : '');
     const label = getTermLabel(term.n, isQ);
     const yearLabel = getYearLabel(term.n, isQ);
-    // Calculate term credits and completion
     let termCredits = 0, termDone = 0;
     const courseRows = term.courses.map(code => {
       const isElec = code.startsWith('ELEC');
       const isGenElec = code === 'GEN-ELEC';
       if (isElec || isGenElec) {
-        return { code, name: isElec ? `Technical Elective ${code.replace('ELEC','#')}` : 'Free Elective', credits: 3, status: 'elec' };
+        return { code, name: isElec ? `Technical Elective ${code.replace('ELEC','#')}` : 'Free Elective', credits: 3, status: isPast ? 'done' : 'pending' };
       }
       const course = findCourse(major, code);
       if (!course) return null;
       termCredits += course.credits;
       const t = taken[course.code];
-      let status = 'pending';
+      let status = isPast ? 'done' : 'pending';
       if (t) {
         const pts = GRADE_POINTS[t.grade];
-        if (t.grade === 'IP') status = 'inprogress';
+        if (t.grade === 'IP' && isCurrent) status = 'inprogress';
         else if (pts !== null && pts !== undefined && pts < 2.0) status = 'retake';
         else if (t.grade !== 'W' && t.grade !== 'F') { status = 'done'; termDone++; }
+      } else if (isCurrent) {
+        status = 'pending';
       }
+      if (isPast && status === 'pending') status = 'done';
       return { ...course, status, grade: t?.grade };
     }).filter(Boolean);
-    const pct = termCredits > 0 ? Math.round((termDone / courseRows.filter(r => r.status !== 'elec').length || 1) * 100) : 0;
+    const completedCount = courseRows.filter(r => r.status === 'done' || r.status === 'inprogress').length;
+    const pct = courseRows.length > 0 ? Math.round((completedCount / courseRows.length) * 100) : 0;
     const isExpanded = state.expandedTerms.has(term.n) || isCurrent;
     block.innerHTML = `
       <div class="sem-term-header" onclick="toggleTerm(${term.n})">
@@ -490,10 +503,11 @@ function renderSuggestedTimeline(isQ) {
           ${label}
           <span class="term-year-badge">${yearLabel}</span>
           ${isCurrent ? '<span class="term-current-badge">Current</span>' : ''}
+          ${isPast ? '<span class="term-current-badge term-completed-badge">Completed</span>' : ''}
         </div>
         <div class="sem-term-meta">
           <span class="term-credit-count">${termCredits} credits</span>
-          <span class="term-status-pct">${termDone}/${courseRows.filter(r=>r.status!=='elec').length} done</span>
+          <span class="term-status-pct">${completedCount}/${courseRows.length} done</span>
           <span class="sem-term-toggle">${isExpanded ? '▲' : '▼'}</span>
         </div>
       </div>
@@ -538,15 +552,10 @@ let _customTermCounter = 0;
 function initCustomTerms() {
   if (!state.selectedCollege || !state.selectedMajor) return;
   const isQ = state.selectedCollege.system === 'quarter';
-  const plan = isQ ? QUARTER_PLANS[state.selectedMajor] : SEMESTER_PLANS[state.selectedMajor];
-  const taken = state.takenCourses;
-  const major = MAJORS_DATA[state.selectedMajor];
   const col = state.selectedCollege;
   state.customTerms = [];
   _customTermCounter = 0;
-  // Pre-populate with 2 upcoming terms
   for (let i = 0; i < 2; i++) {
-    const tpy = isQ ? 3 : 2;
     const termIdx = col.terms[i % col.terms.length];
     state.customTerms.push({ id: _customTermCounter++, name: `${termIdx} — Upcoming`, courses: [] });
   }
@@ -554,7 +563,6 @@ function initCustomTerms() {
 
 function addCustomTerm() {
   if (!state.selectedCollege) return;
-  const isQ = state.selectedCollege.system === 'quarter';
   const col = state.selectedCollege;
   const idx = state.customTerms.length % col.terms.length;
   state.customTerms.push({ id: _customTermCounter++, name: `${col.terms[idx]} — Term ${state.customTerms.length + 1}`, courses: [] });
@@ -569,7 +577,6 @@ function removeCustomTerm(id) {
 function addCourseToTerm(termId, code) {
   const term = state.customTerms.find(t => t.id === termId);
   if (!term) return;
-  // Prevent duplicates across all terms
   if (state.customTerms.some(t => t.courses.some(c => c.code === code))) return;
   const major = MAJORS_DATA[state.selectedMajor];
   const course = findCourse(major, code);
@@ -632,7 +639,6 @@ function renderCoursePool(scheduledCodes) {
   Object.values(major.categories).forEach(cat => {
     cat.courses.forEach(c => {
       if (c.code === 'GEN-ELEC') return;
-      // Skip already taken (passed)
       const t = taken[c.code];
       if (t && t.grade !== 'F' && t.grade !== 'W') return;
       allCourses.push(c);
@@ -645,7 +651,6 @@ function renderCoursePool(scheduledCodes) {
     return;
   }
   const termId = state.customTerms.length > 0 ? state.customTerms[state.customTerms.length - 1].id : null;
-  // Group by category
   available.forEach(c => {
     const locked = !prereqsMet(c.prereqs);
     const card = document.createElement('div');
@@ -668,7 +673,6 @@ function renderCoursePool(scheduledCodes) {
 
 function addCourseToCustomTermPicker(code) {
   if (!state.customTerms.length) { addCustomTerm(); }
-  // Add to the last term
   const lastTerm = state.customTerms[state.customTerms.length - 1];
   addCourseToTerm(lastTerm.id, code);
 }
@@ -735,8 +739,7 @@ function generateChatResponse(input) {
   const isQ = college.system === 'quarter';
   const termWord = isQ ? 'quarter' : 'semester';
 
-  // Semester plan (check BEFORE generic college/system info)
-  if (q.includes('semester plan') || q.includes('quarter plan') || q.includes('show my semester') || q.includes('show my quarter') || (q.includes('schedule') && !q.includes('credit')) || q.includes('term plan')) {
+  if (q.includes('semester plan') || q.includes('quarter plan') || q.includes('show my semester') || q.includes('show my quarter') || (q.includes('schedule') && !q.includes('credit')) || q.includes('term-by-term')) {
     const plan = isQ ? QUARTER_PLANS[state.selectedMajor] : SEMESTER_PLANS[state.selectedMajor];
     if (!plan) return `I don't have a plan for this major yet.`;
     let currentTerm = plan.terms[0];
@@ -755,7 +758,6 @@ function generateChatResponse(input) {
     return msg;
   }
 
-  // Semesters/quarters remaining (check BEFORE generic college/system info)
   if (q.includes('how many') || q.includes('left') || q.includes('when') || q.includes('finish') || q.includes('year') || (q.includes('semester') && q.includes('left')) || (q.includes('quarter') && q.includes('left'))) {
     const done = takenList.reduce((s, c) => s + c.credits, 0);
     const rem = Math.max(0, major.totalCredits - done);
@@ -767,14 +769,12 @@ function generateChatResponse(input) {
     • ~<strong>${(terms / (isQ ? 3 : 2)).toFixed(1)} years</strong> left to graduation`;
   }
 
-  // College / system info (only for explicit school/system queries)
-  if (q.match(/\b(college|school|system|which school|what school|what college|my school)/)) {
+  if (q.match(/\b(college|school|system|which school|what school|what college|my school)\b/)) {
     return `You're enrolled at <strong>${college.name}</strong> in <strong>${college.location}</strong>.<br>
     They use a <strong>${college.system}</strong> system with ${college.terms.length} terms per year: <em>${college.terms.join(', ')}</em>.<br><br>
     Your major plan has been adjusted to ${isQ ? 12 : 8} ${termWord}s across 4 years.`;
   }
 
-  // GPA
   if (q.includes('gpa') || q.includes('grade point') || q.includes('how am i doing')) {
     if (!takenList.length) return `Add your completed courses in Step 4 of the Course Planner first!`;
     const gpa = calculateGPA();
@@ -787,7 +787,6 @@ function generateChatResponse(input) {
     return msg;
   }
 
-  // Progress / credits
   if (q.includes('graduate') || q.includes('progress') || q.includes('credits') || q.includes('how many')) {
     const done = takenList.reduce((s, c) => s + c.credits, 0);
     const remaining = Math.max(0, major.totalCredits - done);
@@ -800,7 +799,6 @@ function generateChatResponse(input) {
     ${remaining === 0 ? '<br>🎉 All credits completed — confirm clearance with your registrar!' : ''}`;
   }
 
-  // Next courses
   if (q.includes('next') || q.includes('take') || q.includes('recommend') || q.includes('suggest') || q.includes('should i')) {
     if (!state.recommendations.length) generateRecommendations();
     const top = state.recommendations.slice(0, 5);
@@ -814,7 +812,6 @@ function generateChatResponse(input) {
     return msg;
   }
 
-  // Retakes
   if (q.includes('retake') || q.includes('failed') || q.includes('low grade')) {
     const retakes = takenList.filter(c => { const p = GRADE_POINTS[c.grade]; return p !== null && p !== undefined && p < 2.0; });
     if (!retakes.length) return `🎉 No courses below a C — no retakes needed!`;
@@ -823,7 +820,6 @@ function generateChatResponse(input) {
     return msg + '</div>';
   }
 
-  // Electives
   if (q.includes('elective') || q.includes('optional')) {
     const electives = major.categories.electives?.courses || [];
     const takenElec = electives.filter(e => taken[e.code] && taken[e.code].grade !== 'F');
@@ -838,7 +834,6 @@ function generateChatResponse(input) {
     return msg + '</div>';
   }
 
-  // Semesters remaining
   if (q.includes('semester') || q.includes('quarter') || q.includes('year') || q.includes('when') || q.includes('finish')) {
     const done = takenList.reduce((s, c) => s + c.credits, 0);
     const rem = Math.max(0, major.totalCredits - done);
@@ -850,7 +845,6 @@ function generateChatResponse(input) {
     • ~<strong>${(terms / (isQ ? 3 : 2)).toFixed(1)} years</strong> left`;
   }
 
-  // Hardest courses
   if (q.includes('hard') || q.includes('difficult') || q.includes('challenging')) {
     const hard = Object.entries(COURSE_DIFFICULTY).filter(([,d]) => d === 'hard').map(([c]) => c);
     const majorCodes = getAllCourseCodes(major);
@@ -861,7 +855,6 @@ function generateChatResponse(input) {
     return msg + `</ul>Balance your load by pairing them with easier courses.`;
   }
 
-  // Specific course prereq check
   const codeMatch = input.match(/\b([A-Z]{2,6}\s*\d{3}[A-Z]?)\b/i);
   if (codeMatch) {
     const code = codeMatch[1].toUpperCase().replace(/\s+/, '');
@@ -877,7 +870,6 @@ function generateChatResponse(input) {
     ${allMet ? '✅ All prerequisites met — you can register!' : '❌ Some prerequisites still needed.'}`;
   }
 
-  // Greeting
   if (q.match(/^(hi|hello|hey|howdy|sup)/)) {
     return `Hey! 👋 You're at <strong>${college.name}</strong> studying <strong>${major.name}</strong> on a ${college.system} system. Ask me about your GPA, semester plan, next courses, or specific prerequisites!`;
   }
