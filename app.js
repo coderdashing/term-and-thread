@@ -10,6 +10,8 @@ const state = {
   expandedTerms: new Set(),// term indices that are open
 };
 
+const termDrafts = new Map();
+
 // ===== HELPERS =====
 function escHtml(str) {
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -18,19 +20,78 @@ function escHtml(str) {
 function getAcademicTermIndex(college, date = new Date()) {
   if (!college) return 1;
   const month = date.getMonth() + 1;
-  const map = {
-    semester: [1, 3, 8],
-    quarter: [1, 4, 7, 10],
-  };
-  const termMonths = map[college.system] || map.semester;
+  const termMonths = college.system === 'quarter' ? [1, 4, 7, 10] : [1, 3, 8];
   let idx = 0;
   while (idx < termMonths.length && month >= termMonths[idx]) idx++;
   return Math.max(1, idx);
 }
 
-function getSuggestedTermStartIndex(college, major) {
-  const termCount = (college?.system === 'quarter' ? QUARTER_PLANS : SEMESTER_PLANS)?.[major]?.terms?.length || 0;
-  return getAcademicTermIndex(college, new Date());
+function getPlanForCurrentSelection() {
+  if (!state.selectedCollege || !state.selectedMajor) return null;
+  const isQ = state.selectedCollege.system === 'quarter';
+  return isQ ? QUARTER_PLANS[state.selectedMajor] : SEMESTER_PLANS[state.selectedMajor];
+}
+
+function getPlanTermIndex(termId) {
+  const plan = getPlanForCurrentSelection();
+  if (!plan) return null;
+  const idx = plan.terms.findIndex(t => t.n === termId);
+  return idx >= 0 ? idx : null;
+}
+
+function getCourseEntry(code, grade = 'A') {
+  const major = MAJORS_DATA[state.selectedMajor];
+  const course = findCourse(major, code);
+  if (!course) return null;
+  return { code: course.code, name: course.name, credits: course.credits, grade };
+}
+
+function isPassedCourse(course) {
+  if (!course) return false;
+  return course.grade !== 'W' && course.grade !== 'F' && course.grade !== 'IP';
+}
+
+function syncPlannerStateFromTerms() {
+  const taken = {};
+  state.customTerms.forEach(term => {
+    (term.courses || []).forEach(c => {
+      taken[c.code] = { code: c.code, name: c.name, credits: c.credits, grade: c.grade || 'A' };
+    });
+  });
+  state.takenCourses = taken;
+  renderRequirements(state.currentReqTab);
+  populateCourseSelect();
+  updateTakenList();
+  updateProgress();
+  generateRecommendations();
+  if (state.semView === 'suggested') renderSuggestedTimeline(state.selectedCollege?.system === 'quarter');
+}
+
+function rebuildTermsFromPlan() {
+  const plan = getPlanForCurrentSelection();
+  if (!plan || !state.selectedCollege || !state.selectedMajor) return;
+  const startN = Math.min(plan.terms.length, getAcademicTermIndex(state.selectedCollege, new Date()));
+  const terms = [];
+  plan.terms.forEach(term => {
+    const termCourses = term.courses
+      .map(code => {
+        if (code.startsWith('ELEC') || code === 'GEN-ELEC') {
+          return { code, name: code === 'GEN-ELEC' ? 'Free Elective' : `Elective ${code}`, credits: 3, grade: 'A' };
+        }
+        return getCourseEntry(code, 'A');
+      })
+      .filter(Boolean);
+    terms.push({
+      id: term.n,
+      name: getTermLabel(term.n, state.selectedCollege.system === 'quarter'),
+      courses: termCourses,
+      locked: term.n < startN,
+      status: term.n < startN ? 'completed' : term.n === startN ? 'current' : 'planned'
+    });
+  });
+  state.customTerms = terms;
+  state.expandedTerms = new Set(terms.filter(t => t.status !== 'completed').map(t => t.id));
+  syncPlannerStateFromTerms();
 }
 
 // ===== TAB NAVIGATION =====
@@ -99,6 +160,7 @@ function clearCollege() {
   state.takenCourses = {};
   state.recommendations = [];
   state.customTerms = [];
+  termDrafts.clear();
   renderCollegeList();
   document.getElementById('selected-college-bar').style.display = 'none';
   document.getElementById('college-badge').style.display = 'none';
@@ -129,6 +191,7 @@ function selectMajor(key) {
   state.takenCourses = {};
   state.recommendations = [];
   state.customTerms = [];
+  termDrafts.clear();
   renderMajorGrid();
   const major = MAJORS_DATA[key];
   document.getElementById('selected-major-icon').textContent = major.icon;
@@ -151,6 +214,7 @@ function clearMajor() {
   state.takenCourses = {};
   state.recommendations = [];
   state.customTerms = [];
+  termDrafts.clear();
   renderMajorGrid();
   document.getElementById('selected-major-bar').style.display = 'none';
   document.getElementById('step-requirements').classList.add('hidden');
@@ -255,6 +319,7 @@ function addCourse() {
   populateCourseSelect();
   updateTakenList();
   renderRequirements(state.currentReqTab);
+  if (state.semView === 'suggested') renderSuggestedTimeline(state.selectedCollege?.system === 'quarter');
   sel.value = '';
 }
 
@@ -263,6 +328,7 @@ function removeCourse(code) {
   populateCourseSelect();
   updateTakenList();
   renderRequirements(state.currentReqTab);
+  if (state.semView === 'suggested') renderSuggestedTimeline(state.selectedCollege?.system === 'quarter');
 }
 
 function updateTakenList() {
@@ -512,6 +578,10 @@ function renderSuggestedTimeline(isQ) {
         </div>
       </div>
       <div class="sem-term-body ${isExpanded ? '' : 'collapsed'}" id="term-body-${term.n}">
+        <div class="term-controls">
+          <button class="btn-ghost term-action-btn" onclick="setActiveTerm(${term.n})">Add to this term</button>
+          <button class="btn-ghost term-action-btn" onclick="toggleTerm(${term.n})">${isExpanded ? 'Hide' : 'Show'} term</button>
+        </div>
         ${courseRows.map(c => {
           const pts = c.grade ? GRADE_POINTS[c.grade] : null;
           const gradeCls = pts === null ? '' : pts < 2.0 ? 'low' : pts < 3.0 ? 'mid' : '';
@@ -522,6 +592,7 @@ function renderSuggestedTimeline(isQ) {
               <span class="sem-course-name">${c.name}</span>
               <span class="sem-course-credits">${c.credits} cr</span>
               ${gradeHtml}
+              <button class="btn-icon" onclick="editTermCourse(${term.n}, '${c.code}')" title="Edit course">✎</button>
             </div>`;
         }).join('')}
       </div>
@@ -529,6 +600,23 @@ function renderSuggestedTimeline(isQ) {
     timeline.appendChild(block);
     if (isExpanded) state.expandedTerms.add(term.n);
   });
+}
+
+function setActiveTerm(termId) {
+  const term = state.customTerms.find(t => t.id === termId);
+  if (term) termDrafts.set('activeTerm', termId);
+}
+
+function editTermCourse(termId, code) {
+  const term = state.customTerms.find(t => t.id === termId);
+  if (!term) return;
+  const existing = term.courses.find(c => c.code === code);
+  if (!existing) return;
+  const newGrade = prompt(`Set grade for ${code} in ${term.name} (A, B+, C, F, W, IP):`, existing.grade || 'A');
+  if (!newGrade) return;
+  existing.grade = newGrade.trim().toUpperCase();
+  syncPlannerStateFromTerms();
+  renderSuggestedTimeline(state.selectedCollege?.system === 'quarter');
 }
 
 function toggleTerm(n) {
@@ -551,21 +639,13 @@ let _customTermCounter = 0;
 
 function initCustomTerms() {
   if (!state.selectedCollege || !state.selectedMajor) return;
-  const isQ = state.selectedCollege.system === 'quarter';
-  const col = state.selectedCollege;
-  state.customTerms = [];
-  _customTermCounter = 0;
-  for (let i = 0; i < 2; i++) {
-    const termIdx = col.terms[i % col.terms.length];
-    state.customTerms.push({ id: _customTermCounter++, name: `${termIdx} — Upcoming`, courses: [] });
-  }
+  rebuildTermsFromPlan();
 }
 
 function addCustomTerm() {
   if (!state.selectedCollege) return;
   const col = state.selectedCollege;
-  const idx = state.customTerms.length % col.terms.length;
-  state.customTerms.push({ id: _customTermCounter++, name: `${col.terms[idx]} — Term ${state.customTerms.length + 1}`, courses: [] });
+  state.customTerms.push({ id: _customTermCounter++, name: `${col.terms[state.customTerms.length % col.terms.length]} — Term ${state.customTerms.length + 1}`, courses: [] });
   renderCustomPlan();
 }
 
@@ -577,12 +657,14 @@ function removeCustomTerm(id) {
 function addCourseToTerm(termId, code) {
   const term = state.customTerms.find(t => t.id === termId);
   if (!term) return;
-  if (state.customTerms.some(t => t.courses.some(c => c.code === code))) return;
   const major = MAJORS_DATA[state.selectedMajor];
   const course = findCourse(major, code);
   if (!course) return;
-  term.courses.push(course);
+  if (term.courses.some(c => c.code === code)) return;
+  term.courses.push({ code: course.code, name: course.name, credits: course.credits, grade: 'A' });
+  termDrafts.set(termId, term.courses);
   renderCustomPlan();
+  syncPlannerStateFromTerms();
 }
 
 function removeCourseFromTerm(termId, code) {
@@ -590,6 +672,7 @@ function removeCourseFromTerm(termId, code) {
   if (!term) return;
   term.courses = term.courses.filter(c => c.code !== code);
   renderCustomPlan();
+  syncPlannerStateFromTerms();
 }
 
 function updateTermName(id, val) {
@@ -605,10 +688,14 @@ function renderCustomPlan() {
     const termEl = document.createElement('div');
     termEl.className = 'custom-term';
     const credCount = term.courses.reduce((s, c) => s + c.credits, 0);
+    const statusClass = term.locked ? 'locked-term' : term.status === 'current' ? 'current-term-card' : '';
     termEl.innerHTML = `
-      <div class="custom-term-header">
-        <input type="text" class="custom-term-name-input" value="${escHtml(term.name)}"
-          oninput="updateTermName(${term.id}, this.value)" placeholder="Term name…" />
+      <div class="custom-term-header ${statusClass}">
+        <div class="custom-term-title-wrap">
+          <input type="text" class="custom-term-name-input" value="${escHtml(term.name)}"
+            oninput="updateTermName(${term.id}, this.value)" placeholder="Term name…" />
+          <span class="custom-term-state">${term.status === 'completed' ? 'Completed' : term.status === 'current' ? 'Current' : 'Planned'}</span>
+        </div>
         <span class="custom-term-credits-badge">${credCount} credits</span>
         <button class="btn-icon" onclick="removeCustomTerm(${term.id})" title="Remove term">✕</button>
       </div>
