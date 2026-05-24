@@ -408,6 +408,7 @@ const COLLEGES_DATA = [
   { id: "michigan", name: "University of Michigan", location: "Ann Arbor, MI", system: "semester", terms: ["Winter", "Fall"], dashboard: { enabled: true, view: "semester" } },
   { id: "ucla", name: "UCLA", location: "Los Angeles, CA", system: "quarter", terms: ["Fall", "Winter", "Spring", "Summer"], dashboard: { enabled: true, view: "semester" } },
   { id: "ucsd", name: "UC San Diego", location: "San Diego, CA", system: "quarter", terms: ["Fall", "Winter", "Spring", "Summer"], dashboard: { enabled: true, view: "semester" } },
+  { id: "uc_merced", name: "UC Merced", location: "Merced, CA", system: "semester", terms: ["Spring", "Summer", "Fall"], dashboard: { enabled: true, view: "semester" } },
   { id: "usc", name: "USC", location: "Los Angeles, CA", system: "semester", terms: ["Spring", "Fall"], dashboard: { enabled: true, view: "semester" } },
   { id: "uw", name: "University of Washington", location: "Seattle, WA", system: "quarter", terms: ["Autumn", "Winter", "Spring", "Summer"], dashboard: { enabled: true, view: "semester" } },
   { id: "purdue", name: "Purdue University", location: "West Lafayette, IN", system: "semester", terms: ["Spring", "Fall"], dashboard: { enabled: true, view: "semester" } },
