@@ -770,6 +770,13 @@ function addCourseToCustomTermPicker(code) {
 // ===== CHATBOT =====
 const chatMessages = document.getElementById('chat-messages');
 const chatInput = document.getElementById('chat-input');
+const advisorStatus = document.getElementById('advisor-status');
+const chatAiStatusText = document.getElementById('chat-ai-status-text');
+const AI_CHAT_TIMEOUT_MS = 12000;
+const AI_TEMPERATURE = 0.4;
+const AI_MAX_OUTPUT_TOKENS = 550;
+const MIN_TYPING_DELAY_MS = 600;
+const MAX_TYPING_JITTER_MS = 400;
 chatInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendChatMessage(); });
 
 function sendQuickQuestion(btn) {
@@ -778,13 +785,170 @@ function sendQuickQuestion(btn) {
   setTimeout(sendChatMessage, 100);
 }
 
-function sendChatMessage() {
+function setChatAiStatus(mode, message) {
+  if (!advisorStatus || !chatAiStatusText) return;
+  advisorStatus.classList.remove('ai-ready', 'ai-fallback', 'ai-error');
+  advisorStatus.classList.add(`ai-${mode}`);
+  chatAiStatusText.textContent = message;
+}
+
+function getChatAiConfig() {
+  const endpoint = String(window.UNIPATH_AI_ENDPOINT || '').trim();
+  if (endpoint) {
+    return {
+      provider: 'endpoint',
+      endpoint,
+      apiKey: String(window.UNIPATH_AI_ENDPOINT_API_KEY || '').trim()
+    };
+  }
+  const geminiKey = String(
+    window.UNIPATH_GEMINI_API_KEY ||
+    window.GOOGLE_API_KEY ||
+    localStorage.getItem('UNIPATH_GEMINI_API_KEY') ||
+    ''
+  ).trim();
+  if (!geminiKey) return null;
+  return {
+    provider: 'gemini',
+    apiKey: geminiKey,
+    model: String(window.UNIPATH_GEMINI_MODEL || 'gemini-2.5-flash').trim()
+  };
+}
+
+function buildChatPlannerContext() {
+  const college = state.selectedCollege;
+  const major = state.selectedMajor ? MAJORS_DATA[state.selectedMajor] : null;
+  const takenList = Object.values(state.takenCourses);
+  const completedCredits = takenList.reduce((sum, c) => sum + (isPassedCourse(c) ? c.credits : 0), 0);
+  const gpa = takenList.length ? calculateGPA() : null;
+
+  if (state.selectedMajor && !state.recommendations.length) generateRecommendations();
+  const recommendations = state.recommendations.slice(0, 8).map(r => ({
+    code: r.code,
+    name: r.name,
+    credits: r.credits,
+    priority: r.priority,
+    type: r.type,
+    reason: r.reason
+  }));
+
+  return {
+    selectedCollege: college ? college.name : null,
+    selectedMajor: major ? major.name : null,
+    termSystem: college ? college.system : null,
+    gpa: gpa === null ? null : Number(gpa.toFixed(2)),
+    completedCredits,
+    remainingCredits: major ? Math.max(0, major.totalCredits - completedCredits) : null,
+    completedCourses: takenList.map(c => ({ code: c.code, name: c.name, credits: c.credits, grade: c.grade })),
+    recommendations
+  };
+}
+
+function buildAiPrompt(userInput, context) {
+  return [
+    'You are UniPath AI Advisor for college course planning.',
+    'Give concise, supportive, practical advising guidance.',
+    'Use the planner context below and avoid inventing details that are not provided.',
+    'If context is missing (no school/major/courses), tell the student what to complete in the planner.',
+    'Prefer concrete next-step advice for course sequencing, prerequisites, GPA improvement, and graduation planning.',
+    '',
+    `Student question: ${userInput}`,
+    `Planner context JSON: ${JSON.stringify(context)}`
+  ].join('\n');
+}
+
+async function fetchJsonWithTimeout(url, options = {}) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), AI_CHAT_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...options, signal: ctrl.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function requestAiText(userInput, context, cfg) {
+  const prompt = buildAiPrompt(userInput, context);
+  if (cfg.provider === 'endpoint') {
+    const headers = { 'Content-Type': 'application/json' };
+    if (cfg.apiKey) headers['x-api-key'] = cfg.apiKey;
+    const data = await fetchJsonWithTimeout(cfg.endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ message: userInput, prompt, context })
+    });
+    return extractAiTextFromResponse(data, ['reply', 'text', 'message', 'output']);
+  }
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`;
+  const data = await fetchJsonWithTimeout(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.apiKey },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { temperature: AI_TEMPERATURE, maxOutputTokens: AI_MAX_OUTPUT_TOKENS }
+    })
+  });
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  return parts.map(p => p?.text || '').join('\n').trim();
+}
+
+function extractAiTextFromResponse(payload, fields) {
+  for (const key of fields) {
+    const val = payload?.[key];
+    if (typeof val === 'string' && val.trim()) return val.trim();
+  }
+  return null;
+}
+
+function formatAiTextAsHtml(text) {
+  return escHtml(text).replace(/\n{2,}/g, '<br><br>').replace(/\n/g, '<br>');
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function getAssistantResponseHtml(userInput) {
+  const fallback = generateChatResponse(userInput);
+  const cfg = getChatAiConfig();
+  if (!cfg) {
+    setChatAiStatus('fallback', 'Planner fallback');
+    return fallback;
+  }
+  setChatAiStatus('ready', 'AI + planner context');
+  try {
+    const context = buildChatPlannerContext();
+    const aiText = await requestAiText(userInput, context, cfg);
+    if (!aiText) throw new Error('No AI text');
+    return formatAiTextAsHtml(aiText);
+  } catch (err) {
+    console.warn('AI chat unavailable, using local fallback:', err);
+    setChatAiStatus('error', 'AI unavailable · Planner fallback');
+    return fallback;
+  }
+}
+
+async function sendChatMessage() {
   const raw = chatInput.value.trim();
   if (!raw) return;
   chatInput.value = '';
   appendUserMsg(raw);
   showTyping();
-  setTimeout(() => { removeTyping(); appendAssistantMsg(generateChatResponse(raw)); }, 600 + Math.random() * 400);
+  try {
+    const [replyHtml] = await Promise.all([
+      getAssistantResponseHtml(raw),
+      sleep(MIN_TYPING_DELAY_MS + Math.random() * MAX_TYPING_JITTER_MS)
+    ]);
+    removeTyping();
+    appendAssistantMsg(replyHtml);
+  } catch (err) {
+    console.error('Unexpected chat failure:', err);
+    removeTyping();
+    appendAssistantMsg(generateChatResponse(raw));
+  }
 }
 
 function appendUserMsg(text) {
@@ -999,3 +1163,5 @@ function findCourse(major, code) {
 // ===== INIT =====
 renderCollegeList();
 renderMajorGrid();
+const initialAiCfg = getChatAiConfig();
+setChatAiStatus(initialAiCfg ? 'ready' : 'fallback', initialAiCfg ? 'AI + planner context' : 'Planner fallback');
