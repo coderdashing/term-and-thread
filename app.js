@@ -16,6 +16,8 @@ const state = {
 };
 
 const termDrafts = new Map();
+const PLANNER_YEAR_MIN = 2000;
+const PLANNER_YEAR_MAX = 2100;
 
 // ===== HELPERS =====
 function escHtml(str) {
@@ -39,7 +41,7 @@ function getCollegeTerms(college) {
 
 function getPlannerStartYear() {
   const parsed = parseInt(state.plannerStartYear, 10);
-  if (Number.isFinite(parsed) && parsed >= 1900 && parsed <= 2100) return parsed;
+  if (Number.isFinite(parsed) && parsed >= PLANNER_YEAR_MIN && parsed <= PLANNER_YEAR_MAX) return parsed;
   const anchorDate = state.plannerAnchorDate ? new Date(state.plannerAnchorDate + 'T00:00:00') : new Date();
   return Number.isNaN(anchorDate.getTime()) ? new Date().getFullYear() : anchorDate.getFullYear();
 }
