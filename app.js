@@ -1,6 +1,7 @@
 // ===== APP STATE =====
 const state = {
   selectedCollege: null,   // college object from COLLEGES_DATA
+  selectedTerm: null,      // selected term name from selected college terms
   selectedMajor: null,     // major key string
   takenCourses: {},        // { code: { code, name, credits, grade } }
   recommendations: [],
@@ -134,8 +135,29 @@ function renderCollegeList(query = '') {
 
 function filterColleges(val) { renderCollegeList(val); }
 
+function populateTermSelect() {
+  const termSelect = document.getElementById('term-select');
+  if (!termSelect) return;
+  const terms = state.selectedCollege?.terms || [];
+  termSelect.innerHTML = '<option value="">— Select a term —</option>';
+  terms.forEach(term => {
+    const opt = document.createElement('option');
+    opt.value = term;
+    opt.textContent = term;
+    termSelect.appendChild(opt);
+  });
+  const selected = state.selectedTerm && terms.includes(state.selectedTerm) ? state.selectedTerm : terms[0] || '';
+  state.selectedTerm = selected || null;
+  termSelect.value = selected;
+}
+
+function setSelectedTerm(term) {
+  state.selectedTerm = term || null;
+}
+
 function selectCollege(id) {
   state.selectedCollege = COLLEGES_DATA.find(c => c.id === id);
+  state.selectedTerm = null;
   renderCollegeList(document.getElementById('college-search').value);
   const col = state.selectedCollege;
   const isQ = col.system === 'quarter';
@@ -151,11 +173,16 @@ function selectCollege(id) {
   const pill = document.getElementById('badge-system');
   pill.textContent = isQ ? 'Quarter' : 'Semester';
   pill.className = 'system-pill' + (isQ ? ' quarter' : '');
+  document.getElementById('term-picker-row').style.display = 'flex';
+  const termSelect = document.getElementById('term-select');
+  termSelect.disabled = false;
+  populateTermSelect();
   document.getElementById('step-major').classList.remove('hidden');
 }
 
 function clearCollege() {
   state.selectedCollege = null;
+  state.selectedTerm = null;
   state.selectedMajor = null;
   state.takenCourses = {};
   state.recommendations = [];
@@ -164,6 +191,10 @@ function clearCollege() {
   renderCollegeList();
   document.getElementById('selected-college-bar').style.display = 'none';
   document.getElementById('college-badge').style.display = 'none';
+  const termSelect = document.getElementById('term-select');
+  termSelect.innerHTML = '<option value="">— Select a term —</option>';
+  termSelect.disabled = true;
+  document.getElementById('term-picker-row').style.display = 'none';
   document.getElementById('step-major').classList.add('hidden');
   document.getElementById('step-requirements').classList.add('hidden');
   document.getElementById('step-taken').classList.add('hidden');

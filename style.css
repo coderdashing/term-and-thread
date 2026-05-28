@@ -237,6 +237,8 @@ select:focus, input[type="text"]:focus { border-color: var(--primary); box-shado
 .selected-college-info { flex: 1; }
 .sel-college-name { font-size: 15px; font-weight: 700; display: block; }
 .sel-college-location { font-size: 12px; color: var(--text-muted); }
+.term-picker-row { margin-top: 10px; }
+.term-picker-group { max-width: 260px; min-width: 220px; }
 .system-indicator { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-secondary); background: var(--surface-3); padding: 6px 12px; border-radius: 20px; border: 1px solid var(--border); }
 .system-icon { font-size: 16px; }
 .college-badge { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-secondary); background: var(--surface-3); border: 1px solid var(--border); border-radius: 20px; padding: 5px 14px; max-width: 260px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
