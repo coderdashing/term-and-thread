@@ -95,10 +95,27 @@
         </div>
       </div>
 
-      <!-- Step 2: Major Selector -->
-      <div class="card step-card hidden" id="step-major">
+      <!-- Step 2: Term Recommender -->
+      <div class="card step-card hidden" id="step-term-recommender">
         <div class="card-header">
           <div class="step-badge">Step 2</div>
+          <h2 class="card-title">Select a Term</h2>
+          <p class="card-subtitle">Choose the term you want to plan courses for. Only the previous and current terms are shown.</p>
+        </div>
+        <div class="term-recommender-list" id="term-recommender-list"></div>
+        <div class="selected-term-bar" id="selected-term-bar" style="display:none">
+          <div class="selected-term-info">
+            <span class="sel-term-label" id="sel-term-label"></span>
+            <span class="sel-term-status" id="sel-term-status"></span>
+          </div>
+          <button class="btn-ghost" onclick="clearRecommenderTerm()">✕ Remove Term</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Major Selector -->
+      <div class="card step-card hidden" id="step-major">
+        <div class="card-header">
+          <div class="step-badge">Step 3</div>
           <h2 class="card-title">Select Your Major</h2>
           <p class="card-subtitle">We'll load your graduation requirements automatically.</p>
         </div>
@@ -112,10 +129,10 @@
         </div>
       </div>
 
-      <!-- Step 3: Requirements -->
+      <!-- Step 4: Requirements -->
       <div class="card step-card hidden" id="step-requirements">
         <div class="card-header">
-          <div class="step-badge">Step 3</div>
+          <div class="step-badge">Step 4</div>
           <h2 class="card-title">Graduation Requirements</h2>
           <p class="card-subtitle">Overview of courses required for your degree.</p>
         </div>
@@ -133,12 +150,12 @@
         </div>
       </div>
 
-      <!-- Step 4: Courses Taken -->
+      <!-- Step 5: Courses Taken -->
       <div class="card step-card hidden" id="step-taken">
         <div class="card-header">
-          <div class="step-badge">Step 4</div>
+          <div class="step-badge">Step 5</div>
           <h2 class="card-title">Courses Taken</h2>
-          <p class="card-subtitle">Enter your completed courses and grades.</p>
+          <p class="card-subtitle" id="step-taken-subtitle">Enter your completed courses and grades.</p>
         </div>
         <div class="add-course-form">
           <div class="form-row">

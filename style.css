@@ -329,4 +329,19 @@ select:focus, input[type="text"]:focus { border-color: var(--primary); box-shado
 .pool-course-name { font-size: 12px; color: var(--text-secondary); }
 .pool-course-credits { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
 .pool-course-lock { font-size: 12px; color: var(--yellow); }
+/* ===== TERM RECOMMENDER ===== */
+.term-recommender-list { display: flex; flex-direction: column; gap: 10px; }
+.term-rec-item { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; background: var(--surface-3); border: 1px solid var(--border-soft); border-radius: var(--radius-sm); cursor: pointer; transition: all 0.2s; }
+.term-rec-item:hover { border-color: var(--primary); background: rgba(108,99,255,0.08); transform: translateX(2px); }
+.term-rec-item.selected { border-color: var(--primary); background: rgba(108,99,255,0.14); box-shadow: 0 0 0 2px var(--glow); }
+.term-rec-content { display: flex; align-items: center; gap: 12px; }
+.term-rec-label { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.term-rec-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+.current-term-badge { background: rgba(108,99,255,0.2); color: var(--primary); }
+.prev-term-badge { background: rgba(148,163,184,0.15); color: var(--text-secondary); }
+.term-rec-credits { font-size: 12px; color: var(--text-muted); background: var(--surface-4); padding: 3px 10px; border-radius: 10px; white-space: nowrap; }
+.selected-term-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; background: rgba(108,99,255,0.08); border: 1px solid var(--primary); border-radius: var(--radius-sm); margin-top: 16px; flex-wrap: wrap; }
+.selected-term-info { display: flex; align-items: center; gap: 10px; }
+.sel-term-label { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.sel-term-status { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: rgba(108,99,255,0.15); color: var(--primary); }
 /* remaining styles unchanged */
