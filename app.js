@@ -73,10 +73,13 @@ function getRecommenderTermList(college) {
   const terms = getCollegeTerms(college);
   const now = getPlannerAnchorDate();
   const currentYear = now.getFullYear();
+  // getAcademicTermIndex returns a 1-based index (minimum 1); subtract 1 for 0-based array access.
   const rawIdx = getAcademicTermIndex(college, now) - 1;
   const currentTermIdx = Math.max(0, Math.min(rawIdx, terms.length - 1));
 
-  // Previous term (one term before current)
+  // Previous term: one slot before the current term.
+  // When currentTermIdx is 0 (first term of the year, e.g. Spring), wrap around to
+  // the last term (e.g. Fall) of the previous calendar year — this is intentional.
   let prevTermIdx = currentTermIdx - 1;
   let prevYear = currentYear;
   if (prevTermIdx < 0) {
@@ -125,18 +128,36 @@ function renderTermRecommenderStep() {
   const termList = getRecommenderTermList(state.selectedCollege);
   const maxCredits = getCollegeMaxCredits(state.selectedCollege);
 
-  list.innerHTML = termList.map(t => `
-    <div class="term-rec-item${state.recommenderTerm && state.recommenderTerm.key === t.key ? ' selected' : ''}"
-         onclick="selectRecommenderTerm('${escHtml(t.key)}')">
-      <div class="term-rec-content">
-        <span class="term-rec-label">${escHtml(t.label)}</span>
-        ${t.isCurrent
-          ? '<span class="term-rec-badge current-term-badge">Current</span>'
-          : '<span class="term-rec-badge prev-term-badge">Previous</span>'}
-      </div>
-      <span class="term-rec-credits">Up to ${maxCredits} credits</span>
-    </div>
-  `).join('');
+  // Build list items via DOM to avoid inline onclick XSS risks
+  list.innerHTML = '';
+  termList.forEach(t => {
+    const item = document.createElement('div');
+    item.className = 'term-rec-item' +
+      (state.recommenderTerm && state.recommenderTerm.key === t.key ? ' selected' : '');
+
+    const content = document.createElement('div');
+    content.className = 'term-rec-content';
+
+    const labelSpan = document.createElement('span');
+    labelSpan.className = 'term-rec-label';
+    labelSpan.textContent = t.label;
+
+    const badgeSpan = document.createElement('span');
+    badgeSpan.className = 'term-rec-badge ' + (t.isCurrent ? 'current-term-badge' : 'prev-term-badge');
+    badgeSpan.textContent = t.isCurrent ? 'Current' : 'Previous';
+
+    content.appendChild(labelSpan);
+    content.appendChild(badgeSpan);
+
+    const creditsSpan = document.createElement('span');
+    creditsSpan.className = 'term-rec-credits';
+    creditsSpan.textContent = `Up to ${maxCredits} credits`;
+
+    item.appendChild(content);
+    item.appendChild(creditsSpan);
+    item.addEventListener('click', () => selectRecommenderTerm(t.key));
+    list.appendChild(item);
+  });
 
   if (state.recommenderTerm) {
     bar.style.display = 'flex';
