@@ -861,8 +861,35 @@ async function fetchJsonWithTimeout(url, options = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), AI_CHAT_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { ...options, signal: ctrl.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    let res;
+    try {
+      res = await fetch(url, { ...options, signal: ctrl.signal });
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        const timeoutErr = new Error(`Request timed out after ${AI_CHAT_TIMEOUT_MS}ms`);
+        timeoutErr.code = 'timeout';
+        throw timeoutErr;
+      }
+      const networkErr = new Error(err?.message || 'Network request failed');
+      networkErr.code = 'network';
+      networkErr.cause = err;
+      throw networkErr;
+    }
+    if (!res.ok) {
+      let responseText = '';
+      try {
+        responseText = await res.text();
+      } catch (_err) {
+        responseText = '';
+      }
+      const httpErr = new Error(`HTTP ${res.status}`);
+      httpErr.code = 'http';
+      httpErr.status = res.status;
+      httpErr.statusText = res.statusText;
+      httpErr.url = url;
+      httpErr.responseText = responseText ? responseText.slice(0, 400) : '';
+      throw httpErr;
+    }
     return await res.json();
   } finally {
     clearTimeout(t);
@@ -911,12 +938,72 @@ function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+function classifyAiError(err) {
+  if (err?.code === 'missing-config') {
+    return {
+      statusMode: 'fallback',
+      statusText: 'AI missing config · Planner fallback',
+      chatMessage: '⚠️ AI unavailable: missing API configuration or key.'
+    };
+  }
+  if (err?.status === 401 || err?.status === 403) {
+    return {
+      statusMode: 'error',
+      statusText: `AI ${err.status} unauthorized · Planner fallback`,
+      chatMessage: '⚠️ AI request failed: invalid API key or unauthorized access.'
+    };
+  }
+  if (err?.status === 404) {
+    return {
+      statusMode: 'error',
+      statusText: 'AI 404 not found · Planner fallback',
+      chatMessage: '⚠️ AI request failed: endpoint or model was not found (404).'
+    };
+  }
+  if (err?.status === 429) {
+    return {
+      statusMode: 'error',
+      statusText: 'AI 429 rate limited · Planner fallback',
+      chatMessage: '⚠️ AI request failed: rate limit or quota reached (429).'
+    };
+  }
+  if (err?.code === 'timeout' || err?.name === 'AbortError') {
+    return {
+      statusMode: 'error',
+      statusText: 'AI timeout · Planner fallback',
+      chatMessage: '⚠️ AI request timed out. Please try again.'
+    };
+  }
+  if (err?.code === 'network' || err instanceof TypeError) {
+    return {
+      statusMode: 'error',
+      statusText: 'AI network error · Planner fallback',
+      chatMessage: '⚠️ AI request failed due to a network error.'
+    };
+  }
+  return {
+    statusMode: 'error',
+    statusText: 'AI unexpected error · Planner fallback',
+    chatMessage: '⚠️ AI request failed due to an unexpected error.'
+  };
+}
+
+function buildAiFallbackHtml(warningText, fallbackHtml) {
+  return `<p><strong>${escHtml(warningText)}</strong> Using planner fallback.</p>${fallbackHtml}`;
+}
+
 async function getAssistantResponseHtml(userInput) {
   const fallback = generateChatResponse(userInput);
   const cfg = getChatAiConfig();
   if (!cfg) {
-    setChatAiStatus('fallback', 'Planner fallback');
-    return fallback;
+    const cfgErr = { code: 'missing-config' };
+    const details = classifyAiError(cfgErr);
+    setChatAiStatus(details.statusMode, details.statusText);
+    console.warn('AI chat unavailable, using local fallback:', {
+      code: cfgErr.code,
+      reason: 'No runtime AI config found'
+    });
+    return buildAiFallbackHtml(details.chatMessage, fallback);
   }
   setChatAiStatus('ready', 'AI + planner context');
   try {
@@ -925,9 +1012,20 @@ async function getAssistantResponseHtml(userInput) {
     if (!aiText) throw new Error('No AI text');
     return formatAiTextAsHtml(aiText);
   } catch (err) {
-    console.warn('AI chat unavailable, using local fallback:', err);
-    setChatAiStatus('error', 'AI unavailable · Planner fallback');
-    return fallback;
+    const details = classifyAiError(err);
+    console.warn('AI chat unavailable, using local fallback:', {
+      provider: cfg.provider,
+      model: cfg.model || null,
+      endpoint: cfg.endpoint || null,
+      code: err?.code || null,
+      status: err?.status || null,
+      statusText: err?.statusText || null,
+      message: err?.message || null,
+      responseText: err?.responseText || null,
+      cause: err?.cause || null
+    });
+    setChatAiStatus(details.statusMode, details.statusText);
+    return buildAiFallbackHtml(details.chatMessage, fallback);
   }
 }
 
@@ -1164,4 +1262,4 @@ function findCourse(major, code) {
 renderCollegeList();
 renderMajorGrid();
 const initialAiCfg = getChatAiConfig();
-setChatAiStatus(initialAiCfg ? 'ready' : 'fallback', initialAiCfg ? 'AI + planner context' : 'Planner fallback');
+setChatAiStatus(initialAiCfg ? 'ready' : 'fallback', initialAiCfg ? 'AI + planner context' : 'AI missing config · Planner fallback');
