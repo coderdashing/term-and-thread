@@ -879,7 +879,7 @@ async function requestAiText(userInput, context, cfg) {
       headers,
       body: JSON.stringify({ message: userInput, prompt, context })
     });
-    return data?.reply || data?.text || data?.message || data?.output || null;
+    return extractAiTextFromResponse(data, ['reply', 'text', 'message', 'output']);
   }
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`;
@@ -893,6 +893,14 @@ async function requestAiText(userInput, context, cfg) {
   });
   const parts = data?.candidates?.[0]?.content?.parts || [];
   return parts.map(p => p?.text || '').join('\n').trim();
+}
+
+function extractAiTextFromResponse(payload, fields) {
+  for (const key of fields) {
+    const val = payload?.[key];
+    if (typeof val === 'string' && val.trim()) return val.trim();
+  }
+  return null;
 }
 
 function formatAiTextAsHtml(text) {
@@ -1155,4 +1163,5 @@ function findCourse(major, code) {
 // ===== INIT =====
 renderCollegeList();
 renderMajorGrid();
-setChatAiStatus(getChatAiConfig() ? 'ready' : 'fallback', getChatAiConfig() ? 'AI + planner context' : 'Planner fallback');
+const initialAiCfg = getChatAiConfig();
+setChatAiStatus(initialAiCfg ? 'ready' : 'fallback', initialAiCfg ? 'AI + planner context' : 'Planner fallback');
