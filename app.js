@@ -74,6 +74,8 @@ function getRecommenderTermList(college) {
   const now = getPlannerAnchorDate();
   const currentYear = now.getFullYear();
   // getAcademicTermIndex returns a 1-based index (minimum 1); subtract 1 for 0-based array access.
+  // After subtraction rawIdx is always ≥ 0; Math.max(0, ...) is a defensive guard,
+  // and Math.min(..., terms.length - 1) prevents out-of-bounds on colleges with few terms.
   const rawIdx = getAcademicTermIndex(college, now) - 1;
   const currentTermIdx = Math.max(0, Math.min(rawIdx, terms.length - 1));
 
