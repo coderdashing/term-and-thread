@@ -773,6 +773,10 @@ const chatInput = document.getElementById('chat-input');
 const advisorStatus = document.getElementById('advisor-status');
 const chatAiStatusText = document.getElementById('chat-ai-status-text');
 const AI_CHAT_TIMEOUT_MS = 12000;
+const AI_TEMPERATURE = 0.4;
+const AI_MAX_OUTPUT_TOKENS = 550;
+const MIN_TYPING_DELAY_MS = 600;
+const MAX_TYPING_JITTER_MS = 400;
 chatInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendChatMessage(); });
 
 function sendQuickQuestion(btn) {
@@ -878,13 +882,13 @@ async function requestAiText(userInput, context, cfg) {
     return data?.reply || data?.text || data?.message || data?.output || null;
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`;
   const data = await fetchJsonWithTimeout(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.apiKey },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.4, maxOutputTokens: 550 }
+      generationConfig: { temperature: AI_TEMPERATURE, maxOutputTokens: AI_MAX_OUTPUT_TOKENS }
     })
   });
   const parts = data?.candidates?.[0]?.content?.parts || [];
@@ -928,7 +932,7 @@ async function sendChatMessage() {
   try {
     const [replyHtml] = await Promise.all([
       getAssistantResponseHtml(raw),
-      sleep(600 + Math.random() * 400)
+      sleep(MIN_TYPING_DELAY_MS + Math.random() * MAX_TYPING_JITTER_MS)
     ]);
     removeTyping();
     appendAssistantMsg(replyHtml);
