@@ -2,6 +2,10 @@
 const state = {
   selectedCollege: null,   // college object from COLLEGES_DATA
   selectedTerm: null,      // selected term name from selected college terms
+  selectedTermYear: null,  // selected term year from planner controls
+  selectedTermKey: null,   // unique key for selected planner term option
+  plannerStartYear: '',    // projected graduation planning start year
+  plannerAnchorDate: '',   // current date anchor (YYYY-MM-DD)
   selectedMajor: null,     // major key string
   takenCourses: {},        // { code: { code, name, credits, grade } }
   recommendations: [],
@@ -16,6 +20,80 @@ const termDrafts = new Map();
 // ===== HELPERS =====
 function escHtml(str) {
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function formatDateInput(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function getCollegeTerms(college) {
+  if (!college) return [];
+  if (Array.isArray(college.terms) && college.terms.length) return college.terms;
+  return college.system === 'quarter' ? ['Fall', 'Winter', 'Spring'] : ['Spring', 'Fall'];
+}
+
+function getPlannerStartYear() {
+  const parsed = parseInt(state.plannerStartYear, 10);
+  if (Number.isFinite(parsed) && parsed >= 1900 && parsed <= 2100) return parsed;
+  const anchorDate = state.plannerAnchorDate ? new Date(state.plannerAnchorDate + 'T00:00:00') : new Date();
+  return Number.isNaN(anchorDate.getTime()) ? new Date().getFullYear() : anchorDate.getFullYear();
+}
+
+function getPlannerAnchorDate() {
+  if (!state.plannerAnchorDate) return new Date();
+  const dt = new Date(state.plannerAnchorDate + 'T00:00:00');
+  return Number.isNaN(dt.getTime()) ? new Date() : dt;
+}
+
+function getPlannerTermSequence(college) {
+  if (!college) return [];
+  const terms = getCollegeTerms(college);
+  const startYear = getPlannerStartYear();
+  const endYear = startYear + 4;
+  const seq = [];
+  for (let year = startYear; year <= endYear; year++) {
+    terms.forEach((term, termIndex) => {
+      seq.push({ key: `${year}|${termIndex}`, year, term, termIndex, label: `${term} ${year}` });
+    });
+  }
+  return seq;
+}
+
+function getDefaultPlannerTermKey(sequence) {
+  if (!sequence.length || !state.selectedCollege) return '';
+  const terms = getCollegeTerms(state.selectedCollege);
+  const anchorDate = getPlannerAnchorDate();
+  const anchorYear = anchorDate.getFullYear();
+  const rawIdx = getAcademicTermIndex(state.selectedCollege, anchorDate) - 1;
+  const anchorTermIndex = Math.max(0, Math.min(rawIdx, terms.length - 1));
+  const exact = sequence.find(item => item.year === anchorYear && item.termIndex === anchorTermIndex);
+  if (exact) return exact.key;
+  const byYear = sequence.find(item => item.year >= anchorYear);
+  return byYear ? byYear.key : sequence[0].key;
+}
+
+function renderPlannerProjection(sequence, selectedKey) {
+  const projection = document.getElementById('planner-projection');
+  const title = document.getElementById('planner-projection-title');
+  const list = document.getElementById('planner-term-sequence');
+  if (!projection || !title || !list) return;
+  if (!sequence.length) {
+    projection.style.display = 'none';
+    list.innerHTML = '';
+    return;
+  }
+  const startYear = sequence[0].year;
+  const endYear = sequence[sequence.length - 1].year;
+  projection.style.display = 'block';
+  title.textContent = `Projected compulsory terms (${startYear}–${endYear})`;
+  list.innerHTML = sequence.map(item => `
+    <span class="planner-term-chip${item.key === selectedKey ? ' selected' : ''}">${escHtml(item.label)}</span>
+  `).join('');
 }
 
 function getAcademicTermIndex(college, date = new Date()) {
@@ -136,28 +214,90 @@ function renderCollegeList(query = '') {
 function filterColleges(val) { renderCollegeList(val); }
 
 function populateTermSelect() {
+  const plannerControls = document.getElementById('planner-controls');
+  const plannerSummary = document.getElementById('planner-system-summary');
+  const startYearInput = document.getElementById('planner-start-year');
+  const anchorDateInput = document.getElementById('planner-anchor-date');
   const termSelect = document.getElementById('term-select');
-  if (!termSelect) return;
-  const terms = state.selectedCollege?.terms || [];
-  termSelect.innerHTML = '<option value="">— Select a term —</option>';
-  terms.forEach(term => {
+  if (!termSelect || !plannerControls) return;
+  if (!state.selectedCollege) {
+    plannerControls.style.display = 'none';
+    termSelect.innerHTML = '<option value="">— Select a start term —</option>';
+    termSelect.disabled = true;
+    if (startYearInput) startYearInput.value = '';
+    if (anchorDateInput) anchorDateInput.value = '';
+    if (plannerSummary) plannerSummary.textContent = '';
+    renderPlannerProjection([], '');
+    return;
+  }
+  plannerControls.style.display = 'block';
+  if (!state.plannerAnchorDate) state.plannerAnchorDate = formatDateInput(new Date());
+  if (!state.plannerStartYear) state.plannerStartYear = String(getPlannerAnchorDate().getFullYear());
+  if (startYearInput) startYearInput.value = state.plannerStartYear;
+  if (anchorDateInput) anchorDateInput.value = state.plannerAnchorDate;
+  const terms = getCollegeTerms(state.selectedCollege);
+  const sequence = getPlannerTermSequence(state.selectedCollege);
+  termSelect.innerHTML = '<option value="">— Select a start term —</option>';
+  sequence.forEach(item => {
     const opt = document.createElement('option');
-    opt.value = term;
-    opt.textContent = term;
+    opt.value = item.key;
+    opt.textContent = item.label;
     termSelect.appendChild(opt);
   });
-  const selected = state.selectedTerm && terms.includes(state.selectedTerm) ? state.selectedTerm : terms[0] || '';
-  state.selectedTerm = selected || null;
-  termSelect.value = selected;
+  let selectedKey = state.selectedTermKey && sequence.some(item => item.key === state.selectedTermKey)
+    ? state.selectedTermKey
+    : getDefaultPlannerTermKey(sequence);
+  if (!selectedKey && sequence.length) selectedKey = sequence[0].key;
+  const selected = sequence.find(item => item.key === selectedKey) || null;
+  state.selectedTerm = selected ? selected.term : null;
+  state.selectedTermYear = selected ? selected.year : null;
+  state.selectedTermKey = selected ? selected.key : null;
+  termSelect.disabled = sequence.length === 0;
+  termSelect.value = selected?.key || '';
+  if (plannerSummary) {
+    const systemLabel = state.selectedCollege.system === 'quarter' ? 'Quarter' : 'Semester';
+    plannerSummary.textContent = `${systemLabel} system · ${terms.join(' · ')} · term-first planning`;
+  }
+  renderPlannerProjection(sequence, state.selectedTermKey);
 }
 
 function setSelectedTerm(term) {
-  state.selectedTerm = term || null;
+  setSelectedPlannerTerm(term);
+}
+
+function setSelectedPlannerTerm(termKey) {
+  const sequence = getPlannerTermSequence(state.selectedCollege);
+  const selected = sequence.find(item => item.key === termKey) || null;
+  state.selectedTerm = selected ? selected.term : null;
+  state.selectedTermYear = selected ? selected.year : null;
+  state.selectedTermKey = selected ? selected.key : null;
+  renderPlannerProjection(sequence, state.selectedTermKey);
+}
+
+function updatePlannerStartYear(value) {
+  const parsed = parseInt(value, 10);
+  state.plannerStartYear = Number.isFinite(parsed) ? String(parsed) : '';
+  state.selectedTermKey = null;
+  state.selectedTerm = null;
+  state.selectedTermYear = null;
+  populateTermSelect();
+}
+
+function updatePlannerAnchorDate(value) {
+  state.plannerAnchorDate = value || '';
+  state.selectedTermKey = null;
+  state.selectedTerm = null;
+  state.selectedTermYear = null;
+  populateTermSelect();
 }
 
 function selectCollege(id) {
   state.selectedCollege = COLLEGES_DATA.find(c => c.id === id);
   state.selectedTerm = null;
+  state.selectedTermYear = null;
+  state.selectedTermKey = null;
+  state.plannerAnchorDate = formatDateInput(new Date());
+  state.plannerStartYear = String(new Date().getFullYear());
   renderCollegeList(document.getElementById('college-search').value);
   const col = state.selectedCollege;
   const isQ = col.system === 'quarter';
@@ -173,9 +313,6 @@ function selectCollege(id) {
   const pill = document.getElementById('badge-system');
   pill.textContent = isQ ? 'Quarter' : 'Semester';
   pill.className = 'system-pill' + (isQ ? ' quarter' : '');
-  document.getElementById('term-picker-row').style.display = 'flex';
-  const termSelect = document.getElementById('term-select');
-  termSelect.disabled = false;
   populateTermSelect();
   document.getElementById('step-major').classList.remove('hidden');
 }
@@ -183,6 +320,10 @@ function selectCollege(id) {
 function clearCollege() {
   state.selectedCollege = null;
   state.selectedTerm = null;
+  state.selectedTermYear = null;
+  state.selectedTermKey = null;
+  state.plannerStartYear = '';
+  state.plannerAnchorDate = '';
   state.selectedMajor = null;
   state.takenCourses = {};
   state.recommendations = [];
@@ -192,9 +333,16 @@ function clearCollege() {
   document.getElementById('selected-college-bar').style.display = 'none';
   document.getElementById('college-badge').style.display = 'none';
   const termSelect = document.getElementById('term-select');
-  termSelect.innerHTML = '<option value="">— Select a term —</option>';
+  termSelect.innerHTML = '<option value="">— Select a start term —</option>';
   termSelect.disabled = true;
-  document.getElementById('term-picker-row').style.display = 'none';
+  const startYearInput = document.getElementById('planner-start-year');
+  const anchorDateInput = document.getElementById('planner-anchor-date');
+  if (startYearInput) startYearInput.value = '';
+  if (anchorDateInput) anchorDateInput.value = '';
+  document.getElementById('planner-controls').style.display = 'none';
+  const plannerSummary = document.getElementById('planner-system-summary');
+  if (plannerSummary) plannerSummary.textContent = '';
+  renderPlannerProjection([], '');
   document.getElementById('step-major').classList.add('hidden');
   document.getElementById('step-requirements').classList.add('hidden');
   document.getElementById('step-taken').classList.add('hidden');

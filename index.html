@@ -67,12 +67,30 @@
           </div>
           <button class="btn-ghost" onclick="clearCollege()">Change</button>
         </div>
-        <div class="term-picker-row" id="term-picker-row" style="display:none">
-          <div class="form-group term-picker-group">
-            <label for="term-select">Term</label>
-            <select id="term-select" onchange="setSelectedTerm(this.value)" disabled>
-              <option value="">— Select a term —</option>
-            </select>
+        <div class="planner-controls" id="planner-controls" style="display:none">
+          <div class="planner-controls-header">
+            <h3 class="planner-controls-title">Course Planner Setup</h3>
+            <p class="planner-controls-subtitle" id="planner-system-summary"></p>
+          </div>
+          <div class="form-row planner-controls-row">
+            <div class="form-group planner-input-group">
+              <label for="planner-start-year">Starting Year</label>
+              <input type="number" id="planner-start-year" min="2000" max="2100" placeholder="e.g. 2026" oninput="updatePlannerStartYear(this.value)" />
+            </div>
+            <div class="form-group planner-input-group">
+              <label for="planner-anchor-date">Current Date</label>
+              <input type="date" id="planner-anchor-date" onchange="updatePlannerAnchorDate(this.value)" />
+            </div>
+            <div class="form-group term-picker-group">
+              <label for="term-select">Start Term</label>
+              <select id="term-select" onchange="setSelectedPlannerTerm(this.value)" disabled>
+                <option value="">— Select a start term —</option>
+              </select>
+            </div>
+          </div>
+          <div class="planner-projection" id="planner-projection" style="display:none">
+            <div class="planner-projection-title" id="planner-projection-title"></div>
+            <div class="planner-term-sequence" id="planner-term-sequence"></div>
           </div>
         </div>
       </div>
