@@ -7,6 +7,7 @@ const state = {
   plannerStartYear: '',    // projected graduation planning start year
   plannerAnchorDate: '',   // current date anchor (YYYY-MM-DD)
   selectedMajor: null,     // major key string
+  recommenderTerm: null,   // selected term from the term recommender list
   takenCourses: {},        // { code: { code, name, credits, grade } }
   recommendations: [],
   currentReqTab: 'core',
@@ -64,6 +65,111 @@ function getPlannerTermSequence(college) {
     });
   }
   return seq;
+}
+
+// ===== TERM RECOMMENDER HELPERS =====
+function getRecommenderTermList(college) {
+  if (!college) return [];
+  const terms = getCollegeTerms(college);
+  const now = getPlannerAnchorDate();
+  const currentYear = now.getFullYear();
+  const rawIdx = getAcademicTermIndex(college, now) - 1;
+  const currentTermIdx = Math.max(0, Math.min(rawIdx, terms.length - 1));
+
+  // Previous term (one term before current)
+  let prevTermIdx = currentTermIdx - 1;
+  let prevYear = currentYear;
+  if (prevTermIdx < 0) {
+    prevTermIdx = terms.length - 1;
+    prevYear = currentYear - 1;
+  }
+
+  return [
+    {
+      key: `${prevYear}|${prevTermIdx}`,
+      year: prevYear,
+      term: terms[prevTermIdx],
+      termIndex: prevTermIdx,
+      label: `${terms[prevTermIdx]} ${prevYear}`,
+      isCurrent: false
+    },
+    {
+      key: `${currentYear}|${currentTermIdx}`,
+      year: currentYear,
+      term: terms[currentTermIdx],
+      termIndex: currentTermIdx,
+      label: `${terms[currentTermIdx]} ${currentYear}`,
+      isCurrent: true
+    }
+  ];
+}
+
+function getCollegeMaxCredits(college) {
+  if (!college) return 18;
+  if (college.maxCreditsPerTerm) return college.maxCreditsPerTerm;
+  return college.system === 'quarter' ? 20 : 18;
+}
+
+function renderTermRecommenderStep() {
+  const step = document.getElementById('step-term-recommender');
+  const list = document.getElementById('term-recommender-list');
+  const bar = document.getElementById('selected-term-bar');
+  if (!step || !list) return;
+
+  if (!state.selectedCollege) {
+    step.classList.add('hidden');
+    return;
+  }
+  step.classList.remove('hidden');
+
+  const termList = getRecommenderTermList(state.selectedCollege);
+  const maxCredits = getCollegeMaxCredits(state.selectedCollege);
+
+  list.innerHTML = termList.map(t => `
+    <div class="term-rec-item${state.recommenderTerm && state.recommenderTerm.key === t.key ? ' selected' : ''}"
+         onclick="selectRecommenderTerm('${escHtml(t.key)}')">
+      <div class="term-rec-content">
+        <span class="term-rec-label">${escHtml(t.label)}</span>
+        ${t.isCurrent
+          ? '<span class="term-rec-badge current-term-badge">Current</span>'
+          : '<span class="term-rec-badge prev-term-badge">Previous</span>'}
+      </div>
+      <span class="term-rec-credits">Up to ${maxCredits} credits</span>
+    </div>
+  `).join('');
+
+  if (state.recommenderTerm) {
+    bar.style.display = 'flex';
+    document.getElementById('sel-term-label').textContent = state.recommenderTerm.label;
+    document.getElementById('sel-term-status').textContent =
+      state.recommenderTerm.isCurrent ? 'Current Term' : 'Previous Term';
+  } else {
+    bar.style.display = 'none';
+  }
+}
+
+function selectRecommenderTerm(key) {
+  if (!state.selectedCollege) return;
+  const termList = getRecommenderTermList(state.selectedCollege);
+  const found = termList.find(t => t.key === key);
+  if (!found) return;
+  state.recommenderTerm = found;
+  renderTermRecommenderStep();
+  document.getElementById('step-major').classList.remove('hidden');
+}
+
+function clearRecommenderTerm() {
+  state.recommenderTerm = null;
+  state.selectedMajor = null;
+  state.takenCourses = {};
+  state.recommendations = [];
+  state.customTerms = [];
+  termDrafts.clear();
+  renderTermRecommenderStep();
+  document.getElementById('selected-major-bar').style.display = 'none';
+  document.getElementById('step-major').classList.add('hidden');
+  document.getElementById('step-requirements').classList.add('hidden');
+  document.getElementById('step-taken').classList.add('hidden');
 }
 
 function getDefaultPlannerTermKey(sequence) {
@@ -316,7 +422,12 @@ function selectCollege(id) {
   pill.textContent = isQ ? 'Quarter' : 'Semester';
   pill.className = 'system-pill' + (isQ ? ' quarter' : '');
   populateTermSelect();
-  document.getElementById('step-major').classList.remove('hidden');
+  state.recommenderTerm = null;
+  renderTermRecommenderStep();
+  // Major selection is gated behind term selection
+  document.getElementById('step-major').classList.add('hidden');
+  document.getElementById('step-requirements').classList.add('hidden');
+  document.getElementById('step-taken').classList.add('hidden');
 }
 
 function clearCollege() {
@@ -326,6 +437,7 @@ function clearCollege() {
   state.selectedTermKey = null;
   state.plannerStartYear = '';
   state.plannerAnchorDate = '';
+  state.recommenderTerm = null;
   state.selectedMajor = null;
   state.takenCourses = {};
   state.recommendations = [];
@@ -345,6 +457,7 @@ function clearCollege() {
   const plannerSummary = document.getElementById('planner-system-summary');
   if (plannerSummary) plannerSummary.textContent = '';
   renderPlannerProjection([], '');
+  document.getElementById('step-term-recommender').classList.add('hidden');
   document.getElementById('step-major').classList.add('hidden');
   document.getElementById('step-requirements').classList.add('hidden');
   document.getElementById('step-taken').classList.add('hidden');
@@ -380,6 +493,15 @@ function selectMajor(key) {
   document.getElementById('selected-major-bar').style.display = 'flex';
   document.getElementById('step-requirements').classList.remove('hidden');
   document.getElementById('step-taken').classList.remove('hidden');
+  // Update courses-taken subtitle to reflect the selected term and unit limit
+  const subtitleEl = document.getElementById('step-taken-subtitle');
+  if (subtitleEl && state.recommenderTerm && state.selectedCollege) {
+    const maxCr = getCollegeMaxCredits(state.selectedCollege);
+    subtitleEl.textContent =
+      `Enter courses and grades for ${state.recommenderTerm.label}. Unit limit: ${maxCr} credits.`;
+  } else if (subtitleEl) {
+    subtitleEl.textContent = 'Enter your completed courses and grades.';
+  }
   renderRequirements('core');
   populateCourseSelect();
   updateTakenList();
