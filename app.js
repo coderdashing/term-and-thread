@@ -1,3 +1,9 @@
+// Global wrapper so HTML onclick="GenerateRecommendations()" works (exposed via window.* block at bottom)
+function GenerateRecommendations() {
+  generateRecommendations();
+}
+
+
 // ===== APP STATE =====
 const state = {
   selectedCollege: null,   // college object from COLLEGES_DATA
@@ -14,7 +20,10 @@ const state = {
   semView: 'suggested',    // 'suggested' | 'custom'
   customTerms: [],         // [{ id, name, courses: [courseObj] }]
   expandedTerms: new Set(),// term indices that are open
+  roadmapMode: 'basic',    // 'basic' | 'plan'
 };
+// Expose state on window so cross-module code (e.g. recommendations.js) can access it
+window.state = state;
 
 const termDrafts = new Map();
 const PLANNER_YEAR_MIN = 2000;
@@ -68,20 +77,50 @@ function getPlannerTermSequence(college) {
 }
 
 // ===== TERM RECOMMENDER HELPERS =====
-function getRecommenderTermList(college) {
+function getConsecutiveTermsList(college) {
+  if (!college) return [];
+  const sequence = getPlannerTermSequence(college);
+  const startKey = state.selectedTermKey;
+  const now = getPlannerAnchorDate();
+  const currentYear = now.getFullYear();
+  const terms = getCollegeTerms(college);
+  const rawIdx = getAcademicTermIndex(college, now) - 1;
+  const currentTermIdx = Math.max(0, Math.min(rawIdx, terms.length - 1));
+  const currentKey = `${currentYear}|${currentTermIdx}`;
+
+  const startIndex = sequence.findIndex(item => item.key === startKey);
+  const currentIndex = sequence.findIndex(item => item.key === currentKey);
+
+  if (startIndex === -1) {
+    return getRecommenderTermListFallback(college);
+  }
+
+  let endIndex = currentIndex !== -1 ? currentIndex : sequence.length - 1;
+  if (endIndex < startIndex) {
+    endIndex = startIndex;
+  }
+
+  return sequence.slice(startIndex, endIndex + 1).map(item => {
+    const isCurrent = item.key === currentKey;
+    return {
+      key: item.key,
+      year: item.year,
+      term: item.term,
+      termIndex: item.termIndex,
+      label: item.label,
+      isCurrent: isCurrent
+    };
+  });
+}
+
+function getRecommenderTermListFallback(college) {
   if (!college) return [];
   const terms = getCollegeTerms(college);
   const now = getPlannerAnchorDate();
   const currentYear = now.getFullYear();
-  // getAcademicTermIndex returns a 1-based index (minimum 1); subtract 1 for 0-based array access.
-  // After subtraction rawIdx is always ≥ 0; Math.max(0, ...) is a defensive guard,
-  // and Math.min(..., terms.length - 1) prevents out-of-bounds on colleges with few terms.
   const rawIdx = getAcademicTermIndex(college, now) - 1;
   const currentTermIdx = Math.max(0, Math.min(rawIdx, terms.length - 1));
 
-  // Previous term: one slot before the current term.
-  // When currentTermIdx is 0 (first term of the year, e.g. Spring), wrap around to
-  // the last term (e.g. Fall) of the previous calendar year — this is intentional.
   let prevTermIdx = currentTermIdx - 1;
   let prevYear = currentYear;
   if (prevTermIdx < 0) {
@@ -117,9 +156,8 @@ function getCollegeMaxCredits(college) {
 
 function renderTermRecommenderStep() {
   const step = document.getElementById('step-term-recommender');
-  const list = document.getElementById('term-recommender-list');
-  const bar = document.getElementById('selected-term-bar');
-  if (!step || !list) return;
+  const selectEl = document.getElementById('term-recommender-select');
+  if (!step || !selectEl) return;
 
   if (!state.selectedCollege) {
     step.classList.add('hidden');
@@ -127,58 +165,41 @@ function renderTermRecommenderStep() {
   }
   step.classList.remove('hidden');
 
-  const termList = getRecommenderTermList(state.selectedCollege);
-  const maxCredits = getCollegeMaxCredits(state.selectedCollege);
+  const termList = getConsecutiveTermsList(state.selectedCollege);
 
-  // Build list items via DOM to avoid inline onclick XSS risks
-  list.innerHTML = '';
+  selectEl.innerHTML = '<option value="">— Select a term —</option>';
   termList.forEach(t => {
-    const item = document.createElement('div');
-    item.className = 'term-rec-item' +
-      (state.recommenderTerm && state.recommenderTerm.key === t.key ? ' selected' : '');
-
-    const content = document.createElement('div');
-    content.className = 'term-rec-content';
-
-    const labelSpan = document.createElement('span');
-    labelSpan.className = 'term-rec-label';
-    labelSpan.textContent = t.label;
-
-    const badgeSpan = document.createElement('span');
-    badgeSpan.className = 'term-rec-badge ' + (t.isCurrent ? 'current-term-badge' : 'prev-term-badge');
-    badgeSpan.textContent = t.isCurrent ? 'Current' : 'Previous';
-
-    content.appendChild(labelSpan);
-    content.appendChild(badgeSpan);
-
-    const creditsSpan = document.createElement('span');
-    creditsSpan.className = 'term-rec-credits';
-    creditsSpan.textContent = `Up to ${maxCredits} credits`;
-
-    item.appendChild(content);
-    item.appendChild(creditsSpan);
-    item.addEventListener('click', () => selectRecommenderTerm(t.key));
-    list.appendChild(item);
+    const opt = document.createElement('option');
+    opt.value = t.key;
+    opt.textContent = t.label + (t.isCurrent ? ' (Current Term)' : '');
+    selectEl.appendChild(opt);
   });
 
   if (state.recommenderTerm) {
-    bar.style.display = 'flex';
-    document.getElementById('sel-term-label').textContent = state.recommenderTerm.label;
-    document.getElementById('sel-term-status').textContent =
-      state.recommenderTerm.isCurrent ? 'Current Term' : 'Previous Term';
+    selectEl.value = state.recommenderTerm.key;
   } else {
-    bar.style.display = 'none';
+    selectEl.value = '';
   }
 }
 
 function selectRecommenderTerm(key) {
   if (!state.selectedCollege) return;
-  const termList = getRecommenderTermList(state.selectedCollege);
+  const termList = getConsecutiveTermsList(state.selectedCollege);
   const found = termList.find(t => t.key === key);
   if (!found) return;
   state.recommenderTerm = found;
   renderTermRecommenderStep();
+
   document.getElementById('step-major').classList.remove('hidden');
+
+  if (state.selectedMajor) {
+    const subtitleEl = document.getElementById('step-taken-subtitle');
+    const maxCr = getCollegeMaxCredits(state.selectedCollege);
+    if (subtitleEl) {
+      subtitleEl.textContent = `Enter courses and grades for ${state.recommenderTerm.label}. Unit limit: ${maxCr} credits.`;
+    }
+    populateCourseSelect();
+  }
 }
 
 function clearRecommenderTerm() {
@@ -318,17 +339,35 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 });
 
 // ===== COLLEGE SELECTOR =====
+let highlightedCollegeIndex = -1;
+
 function renderCollegeList(query = '') {
   const list = document.getElementById('college-list');
+  if (!list) return;
   list.innerHTML = '';
   const lq = query.toLowerCase();
   const filtered = COLLEGES_DATA.filter(c =>
     c.name.toLowerCase().includes(lq) || c.location.toLowerCase().includes(lq)
   );
-  filtered.forEach(col => {
+
+  if (filtered.length === 0) {
+    const noResult = document.createElement('div');
+    noResult.className = 'empty-state';
+    noResult.style.padding = '12px';
+    noResult.style.fontSize = '13px';
+    noResult.textContent = 'No colleges found';
+    list.appendChild(noResult);
+    return;
+  }
+
+  filtered.forEach((col, index) => {
     const div = document.createElement('div');
     div.className = 'college-item' + (state.selectedCollege?.id === col.id ? ' selected' : '');
-    div.onclick = () => selectCollege(col.id);
+    div.dataset.id = col.id;
+    div.onclick = (e) => {
+      e.stopPropagation();
+      selectCollege(col.id);
+    };
     const isQ = col.system === 'quarter';
     div.innerHTML = `
       <span class="college-system-icon">${isQ ? '🗓️' : '📅'}</span>
@@ -342,7 +381,100 @@ function renderCollegeList(query = '') {
   });
 }
 
-function filterColleges(val) { renderCollegeList(val); }
+function highlightCollegeItem(index) {
+  const list = document.getElementById('college-list');
+  if (!list) return;
+  const items = list.querySelectorAll('.college-item');
+  items.forEach(item => item.classList.remove('highlighted'));
+
+  if (index >= 0 && index < items.length) {
+    const activeItem = items[index];
+    activeItem.classList.add('highlighted');
+    activeItem.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function handleCollegeSearchKeydown(e) {
+  const dropdown = document.getElementById('college-dropdown');
+  const list = document.getElementById('college-list');
+  if (!dropdown || !list) return;
+  const items = list.querySelectorAll('.college-item');
+
+  if (!dropdown.classList.contains('open')) {
+    if (e.key === 'ArrowDown' || e.key === 'Enter') {
+      dropdown.classList.add('open');
+      renderCollegeList(this.value);
+      highlightedCollegeIndex = -1;
+      e.preventDefault();
+    }
+    return;
+  }
+
+  if (e.key === 'ArrowDown') {
+    highlightedCollegeIndex++;
+    if (highlightedCollegeIndex >= items.length) {
+      highlightedCollegeIndex = 0;
+    }
+    highlightCollegeItem(highlightedCollegeIndex);
+    e.preventDefault();
+  } else if (e.key === 'ArrowUp') {
+    highlightedCollegeIndex--;
+    if (highlightedCollegeIndex < 0) {
+      highlightedCollegeIndex = items.length - 1;
+    }
+    highlightCollegeItem(highlightedCollegeIndex);
+    e.preventDefault();
+  } else if (e.key === 'Enter') {
+    if (highlightedCollegeIndex >= 0 && highlightedCollegeIndex < items.length) {
+      const activeItem = items[highlightedCollegeIndex];
+      const colId = activeItem.dataset.id;
+      selectCollege(colId);
+      e.preventDefault();
+    } else if (items.length > 0) {
+      const colId = items[0].dataset.id;
+      selectCollege(colId);
+      e.preventDefault();
+    }
+  } else if (e.key === 'Escape') {
+    dropdown.classList.remove('open');
+    this.blur();
+    e.preventDefault();
+  }
+}
+
+function initCollegeDropdown() {
+  const searchInput = document.getElementById('college-search');
+  const dropdown = document.getElementById('college-dropdown');
+  if (!searchInput || !dropdown) return;
+
+  searchInput.addEventListener('focus', () => {
+    dropdown.classList.add('open');
+    renderCollegeList(searchInput.value);
+    highlightedCollegeIndex = -1;
+  });
+
+  searchInput.addEventListener('click', (e) => {
+    e.stopPropagation();
+    dropdown.classList.add('open');
+  });
+
+  searchInput.addEventListener('keydown', handleCollegeSearchKeydown);
+
+  document.addEventListener('click', (e) => {
+    if (!dropdown.contains(e.target)) {
+      dropdown.classList.remove('open');
+    }
+  });
+}
+
+function filterColleges(val) {
+  const dropdown = document.getElementById('college-dropdown');
+  if (dropdown && !dropdown.classList.contains('open')) {
+    dropdown.classList.add('open');
+  }
+  highlightedCollegeIndex = -1;
+  renderCollegeList(val);
+}
 
 function populateTermSelect() {
   const plannerControls = document.getElementById('planner-controls');
@@ -429,6 +561,13 @@ function selectCollege(id) {
   state.selectedTermKey = null;
   state.plannerAnchorDate = formatDateInput(new Date());
   state.plannerStartYear = String(new Date().getFullYear());
+
+  const dropdown = document.getElementById('college-dropdown');
+  if (dropdown) {
+    dropdown.style.display = 'none';
+    dropdown.classList.remove('open');
+  }
+
   renderCollegeList(document.getElementById('college-search').value);
   const col = state.selectedCollege;
   const isQ = col.system === 'quarter';
@@ -466,6 +605,16 @@ function clearCollege() {
   state.recommendations = [];
   state.customTerms = [];
   termDrafts.clear();
+
+  const dropdown = document.getElementById('college-dropdown');
+  if (dropdown) {
+    dropdown.style.display = 'block';
+  }
+  const searchInput = document.getElementById('college-search');
+  if (searchInput) {
+    searchInput.value = '';
+  }
+
   renderCollegeList();
   document.getElementById('selected-college-bar').style.display = 'none';
   document.getElementById('college-badge').style.display = 'none';
@@ -487,20 +636,140 @@ function clearCollege() {
 }
 
 // ===== MAJOR SELECTION =====
-function renderMajorGrid() {
-  const grid = document.getElementById('major-grid');
-  grid.innerHTML = '';
-  Object.entries(MAJORS_DATA).forEach(([key, major]) => {
-    const card = document.createElement('div');
-    card.className = 'major-card' + (state.selectedMajor === key ? ' selected' : '');
-    card.onclick = () => selectMajor(key);
-    card.innerHTML = `
-      <span class="major-icon">${major.icon}</span>
-      <div class="major-name">${major.name}</div>
-      <div class="major-dept">${major.dept} · ${major.totalCredits} cr</div>
+let highlightedMajorIndex = -1;
+
+function renderMajorList(query = '') {
+  const list = document.getElementById('major-list');
+  if (!list) return;
+  list.innerHTML = '';
+  const lq = query.toLowerCase();
+  const filtered = Object.entries(MAJORS_DATA).filter(([key, major]) =>
+    major.name.toLowerCase().includes(lq) || major.dept.toLowerCase().includes(lq)
+  );
+
+  if (filtered.length === 0) {
+    const noResult = document.createElement('div');
+    noResult.className = 'empty-state';
+    noResult.style.padding = '12px';
+    noResult.style.fontSize = '13px';
+    noResult.textContent = 'No majors found';
+    list.appendChild(noResult);
+    return;
+  }
+
+  filtered.forEach(([key, major], index) => {
+    const div = document.createElement('div');
+    div.className = 'major-item' + (state.selectedMajor === key ? ' selected' : '');
+    div.dataset.id = key;
+    div.onclick = (e) => {
+      e.stopPropagation();
+      selectMajor(key);
+    };
+    div.innerHTML = `
+      <span class="major-icon-span">${major.icon}</span>
+      <div>
+        <div class="major-item-name">${escHtml(major.name)}</div>
+        <div class="major-item-dept">${escHtml(major.dept)}</div>
+      </div>
+      <span class="major-item-pill">${major.totalCredits} cr</span>
     `;
-    grid.appendChild(card);
+    list.appendChild(div);
   });
+}
+
+function highlightMajorItem(index) {
+  const list = document.getElementById('major-list');
+  if (!list) return;
+  const items = list.querySelectorAll('.major-item');
+  items.forEach(item => item.classList.remove('highlighted'));
+
+  if (index >= 0 && index < items.length) {
+    const activeItem = items[index];
+    activeItem.classList.add('highlighted');
+    activeItem.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function handleMajorSearchKeydown(e) {
+  const dropdown = document.getElementById('major-dropdown');
+  const list = document.getElementById('major-list');
+  if (!dropdown || !list) return;
+  const items = list.querySelectorAll('.major-item');
+
+  if (!dropdown.classList.contains('open')) {
+    if (e.key === 'ArrowDown' || e.key === 'Enter') {
+      dropdown.classList.add('open');
+      renderMajorList(this.value);
+      highlightedMajorIndex = -1;
+      e.preventDefault();
+    }
+    return;
+  }
+
+  if (e.key === 'ArrowDown') {
+    highlightedMajorIndex++;
+    if (highlightedMajorIndex >= items.length) {
+      highlightedMajorIndex = 0;
+    }
+    highlightMajorItem(highlightedMajorIndex);
+    e.preventDefault();
+  } else if (e.key === 'ArrowUp') {
+    highlightedMajorIndex--;
+    if (highlightedMajorIndex < 0) {
+      highlightedMajorIndex = items.length - 1;
+    }
+    highlightMajorItem(highlightedMajorIndex);
+    e.preventDefault();
+  } else if (e.key === 'Enter') {
+    if (highlightedMajorIndex >= 0 && highlightedMajorIndex < items.length) {
+      const activeItem = items[highlightedMajorIndex];
+      const majorId = activeItem.dataset.id;
+      selectMajor(majorId);
+      e.preventDefault();
+    } else if (items.length > 0) {
+      const majorId = items[0].dataset.id;
+      selectMajor(majorId);
+      e.preventDefault();
+    }
+  } else if (e.key === 'Escape') {
+    dropdown.classList.remove('open');
+    this.blur();
+    e.preventDefault();
+  }
+}
+
+function initMajorDropdown() {
+  const searchInput = document.getElementById('major-search');
+  const dropdown = document.getElementById('major-dropdown');
+  if (!searchInput || !dropdown) return;
+
+  searchInput.addEventListener('focus', () => {
+    dropdown.classList.add('open');
+    renderMajorList(searchInput.value);
+    highlightedMajorIndex = -1;
+  });
+
+  searchInput.addEventListener('click', (e) => {
+    e.stopPropagation();
+    dropdown.classList.add('open');
+  });
+
+  searchInput.addEventListener('keydown', handleMajorSearchKeydown);
+
+  document.addEventListener('click', (e) => {
+    if (!dropdown.contains(e.target)) {
+      dropdown.classList.remove('open');
+    }
+  });
+}
+
+function filterMajors(val) {
+  const dropdown = document.getElementById('major-dropdown');
+  if (dropdown && !dropdown.classList.contains('open')) {
+    dropdown.classList.add('open');
+  }
+  highlightedMajorIndex = -1;
+  renderMajorList(val);
 }
 
 function selectMajor(key) {
@@ -509,14 +778,21 @@ function selectMajor(key) {
   state.recommendations = [];
   state.customTerms = [];
   termDrafts.clear();
-  renderMajorGrid();
+
+  const dropdown = document.getElementById('major-dropdown');
+  if (dropdown) {
+    dropdown.style.display = 'none';
+    dropdown.classList.remove('open');
+  }
+
+  renderMajorList(document.getElementById('major-search').value);
   const major = MAJORS_DATA[key];
   document.getElementById('selected-major-icon').textContent = major.icon;
   document.getElementById('selected-major-name').textContent = major.name;
   document.getElementById('selected-major-bar').style.display = 'flex';
   document.getElementById('step-requirements').classList.remove('hidden');
   document.getElementById('step-taken').classList.remove('hidden');
-  // Update courses-taken subtitle to reflect the selected term and unit limit
+
   const subtitleEl = document.getElementById('step-taken-subtitle');
   if (subtitleEl && state.recommenderTerm && state.selectedCollege) {
     const maxCr = getCollegeMaxCredits(state.selectedCollege);
@@ -525,6 +801,7 @@ function selectMajor(key) {
   } else if (subtitleEl) {
     subtitleEl.textContent = 'Enter your completed courses and grades.';
   }
+
   renderRequirements('core');
   populateCourseSelect();
   updateTakenList();
@@ -541,7 +818,17 @@ function clearMajor() {
   state.recommendations = [];
   state.customTerms = [];
   termDrafts.clear();
-  renderMajorGrid();
+
+  const dropdown = document.getElementById('major-dropdown');
+  if (dropdown) {
+    dropdown.style.display = 'block';
+  }
+  const searchInput = document.getElementById('major-search');
+  if (searchInput) {
+    searchInput.value = '';
+  }
+
+  renderMajorList();
   document.getElementById('selected-major-bar').style.display = 'none';
   document.getElementById('step-requirements').classList.add('hidden');
   document.getElementById('step-taken').classList.add('hidden');
@@ -637,10 +924,16 @@ function addCourse() {
   if (!sel.value) { sel.focus(); return; }
   const code = sel.value;
   const opt = sel.querySelector(`option[value="${code}"]`);
+
+  const termKey = state.recommenderTerm ? state.recommenderTerm.key : '';
+  const termLabel = state.recommenderTerm ? state.recommenderTerm.label : '';
+
   state.takenCourses[code] = {
     code, grade: gradeEl.value,
     name: opt?.dataset.name || code,
-    credits: parseInt(opt?.dataset.credits || 3)
+    credits: parseInt(opt?.dataset.credits || 3),
+    termKey: termKey,
+    termLabel: termLabel
   };
   populateCourseSelect();
   updateTakenList();
@@ -661,23 +954,80 @@ function updateTakenList() {
   const list = document.getElementById('taken-list');
   const empty = document.getElementById('taken-empty');
   const gpa = document.getElementById('gpa-banner');
-  list.querySelectorAll('.taken-item').forEach(i => i.remove());
+  if (!list) return;
+
+  list.querySelectorAll('.taken-item, .taken-term-group').forEach(i => i.remove());
+
   const entries = Object.values(state.takenCourses);
   if (!entries.length) { empty.style.display = 'block'; gpa.style.display = 'none'; return; }
   empty.style.display = 'none'; gpa.style.display = 'flex';
-  entries.forEach(c => {
-    const div = document.createElement('div');
-    div.className = 'taken-item';
-    const gcls = c.grade.startsWith('A') ? 'A' : c.grade.startsWith('B') ? 'B' : c.grade.startsWith('C') ? 'C' : (c.grade === 'D' || c.grade === 'F') ? 'D' : 'W';
-    div.innerHTML = `
-      <span class="taken-code">${c.code}</span>
-      <span class="taken-name">${c.name}</span>
-      <span class="taken-credits">${c.credits} cr</span>
-      <span class="grade-pill grade-${gcls}">${c.grade}</span>
-      <button class="btn-icon" onclick="removeCourse('${c.code}')" title="Remove">✕</button>
-    `;
-    list.insertBefore(div, empty);
+
+  const grouped = {};
+
+  const consecutiveTerms = getConsecutiveTermsList(state.selectedCollege);
+  consecutiveTerms.forEach(t => {
+    grouped[t.key] = { label: t.label, courses: [] };
   });
+
+  const fallbackKey = 'other';
+  grouped[fallbackKey] = { label: 'Other/Unassigned', courses: [] };
+
+  entries.forEach(c => {
+    const key = c.termKey || fallbackKey;
+    if (!grouped[key]) {
+      grouped[key] = { label: c.termLabel || 'Other/Unassigned', courses: [] };
+    }
+    grouped[key].courses.push(c);
+  });
+
+  consecutiveTerms.forEach(t => {
+    const group = grouped[t.key];
+    if (!group || group.courses.length === 0) return;
+
+    const groupDiv = document.createElement('div');
+    groupDiv.className = 'taken-term-group';
+    groupDiv.innerHTML = `<div class="taken-term-title">${escHtml(group.label)}</div>`;
+
+    group.courses.forEach(c => {
+      const div = document.createElement('div');
+      div.className = 'taken-item';
+      const gcls = c.grade.startsWith('A') ? 'A' : c.grade.startsWith('B') ? 'B' : c.grade.startsWith('C') ? 'C' : (c.grade === 'D' || c.grade === 'F') ? 'D' : 'W';
+      div.innerHTML = `
+        <span class="taken-code">${c.code}</span>
+        <span class="taken-name">${c.name}</span>
+        <span class="taken-credits">${c.credits} cr</span>
+        <span class="grade-pill grade-${gcls}">${c.grade}</span>
+        <button class="btn-icon" onclick="removeCourse('${c.code}')" title="Remove">✕</button>
+      `;
+      groupDiv.appendChild(div);
+    });
+
+    list.insertBefore(groupDiv, empty);
+  });
+
+  const fallback = grouped[fallbackKey];
+  if (fallback && fallback.courses.length > 0) {
+    const groupDiv = document.createElement('div');
+    groupDiv.className = 'taken-term-group';
+    groupDiv.innerHTML = `<div class="taken-term-title">${escHtml(fallback.label)}</div>`;
+
+    fallback.courses.forEach(c => {
+      const div = document.createElement('div');
+      div.className = 'taken-item';
+      const gcls = c.grade.startsWith('A') ? 'A' : c.grade.startsWith('B') ? 'B' : c.grade.startsWith('C') ? 'C' : (c.grade === 'D' || c.grade === 'F') ? 'D' : 'W';
+      div.innerHTML = `
+        <span class="taken-code">${c.code}</span>
+        <span class="taken-name">${c.name}</span>
+        <span class="taken-credits">${c.credits} cr</span>
+        <span class="grade-pill grade-${gcls}">${c.grade}</span>
+        <button class="btn-icon" onclick="removeCourse('${c.code}')" title="Remove">✕</button>
+      `;
+      groupDiv.appendChild(div);
+    });
+
+    list.insertBefore(groupDiv, empty);
+  }
+
   updateGPA();
 }
 
@@ -748,8 +1098,278 @@ function generateRecommendations() {
   const order = { retake: 0, high: 1, medium: 2, low: 3 };
   recs.sort((a, b) => order[a.priority] - order[b.priority]);
   state.recommendations = recs;
+  // Reset to basic mode each time recommendations are regenerated
+  state.roadmapMode = 'basic';
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  const basicBtn = document.getElementById('mode-btn-basic');
+  if (basicBtn) basicBtn.classList.add('active');
+  document.getElementById('roadmap-plan-content').style.display = 'none';
+  document.getElementById('roadmap-fullmap-content').style.display = 'none';
   renderRoadmap();
+  // Show mode toggle now that we have results
+  const toggleEl = document.getElementById('roadmap-mode-toggle');
+  if (toggleEl) toggleEl.style.display = 'flex';
   switchTab('roadmap');
+}
+
+// ===== ROADMAP MODE TOGGLE =====
+function switchRoadmapMode(mode, btn) {
+  state.roadmapMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const basicEl   = document.getElementById('roadmap-content');
+  const planEl    = document.getElementById('roadmap-plan-content');
+  const fullmapEl = document.getElementById('roadmap-fullmap-content');
+  const subtitle  = document.getElementById('roadmap-subtitle');
+  basicEl.style.display   = 'none';
+  planEl.style.display    = 'none';
+  fullmapEl.style.display = 'none';
+  if (mode === 'basic') {
+    basicEl.style.display = 'block';
+    if (subtitle) subtitle.textContent = 'Prerequisite-aware recommendations based on your completed courses and grades.';
+  } else if (mode === 'plan') {
+    planEl.style.display  = 'block';
+    if (subtitle) subtitle.textContent = 'Courses still needed beyond what you have taken or already planned.';
+    renderPlanRoadmap();
+  } else {
+    fullmapEl.style.display = 'block';
+    if (subtitle) subtitle.textContent = 'Your full semester-by-semester plan with suggestions for empty terms.';
+    renderFullMap();
+  }
+}
+
+// ===== PLAN-BASED RECOMMENDER =====
+function generatePlanBasedRecommendations() {
+  if (!state.selectedMajor) return { recs: [], plannedCount: 0 };
+  const major = MAJORS_DATA[state.selectedMajor];
+  const taken = state.takenCourses;
+
+  // All course codes already in the user's custom semester plan
+  const plannedCodes = new Set(
+    state.customTerms.flatMap(t => t.courses.map(c => c.code))
+  );
+
+  const recs = [];
+
+  // Required core: skip if already passed OR already planned
+  (major.categories.core?.courses || []).forEach(course => {
+    if (course.code === 'GEN-ELEC') return;
+    const t = taken[course.code];
+    if (t && t.grade !== 'F' && t.grade !== 'W') return;
+    if (plannedCodes.has(course.code)) return;
+    if (!prereqsMet(course.prereqs)) return;
+    recs.push({ ...course, type: 'required', priority: 'high',
+      reason: `Required for ${major.name}. Not yet taken or in your plan.` });
+  });
+
+  // General education: same logic
+  (major.categories.general?.courses || []).forEach(course => {
+    if (course.code === 'GEN-ELEC') return;
+    const t = taken[course.code];
+    if (t && t.grade !== 'F' && t.grade !== 'W') return;
+    if (plannedCodes.has(course.code)) return;
+    if (!prereqsMet(course.prereqs)) return;
+    recs.push({ ...course, type: 'required', priority: 'medium',
+      reason: `Gen Ed requirement. Not yet taken or in your plan.` });
+  });
+
+  // Electives: subtract both taken and planned from how many are still needed
+  const electives   = major.categories.electives?.courses || [];
+  const takenElec   = electives.filter(e => taken[e.code] && taken[e.code].grade !== 'F' && taken[e.code].grade !== 'W');
+  const plannedElec = electives.filter(e => plannedCodes.has(e.code));
+  const elecNeeded  = (major.categories.electives?.required || 0) - takenElec.length - plannedElec.length;
+  if (elecNeeded > 0) {
+    electives.forEach(course => {
+      const t = taken[course.code];
+      if (t && t.grade !== 'F' && t.grade !== 'W') return;
+      if (plannedCodes.has(course.code)) return;
+      if (!prereqsMet(course.prereqs)) return;
+      recs.push({ ...course, type: 'elective', priority: 'low',
+        reason: `Elective option. Still need ${elecNeeded} more beyond your plan.` });
+    });
+  }
+
+  const order = { high: 0, medium: 1, low: 2 };
+  recs.sort((a, b) => order[a.priority] - order[b.priority]);
+  return { recs, plannedCount: plannedCodes.size };
+}
+
+function renderPlanRoadmap() {
+  const summaryEl = document.getElementById('plan-recs-summary');
+  const listEl    = document.getElementById('plan-recs-list');
+  const emptyEl   = document.getElementById('plan-recs-empty');
+
+  const hasPlan = state.customTerms.some(t => t.courses.length > 0);
+  if (!hasPlan) {
+    if (summaryEl) summaryEl.innerHTML = '';
+    if (listEl)    listEl.innerHTML    = '';
+    if (emptyEl)   emptyEl.style.display = 'block';
+    return;
+  }
+  if (emptyEl) emptyEl.style.display = 'none';
+
+  const { recs, plannedCount } = generatePlanBasedRecommendations();
+
+  // Summary banner
+  if (summaryEl) {
+    summaryEl.innerHTML = `
+      <div class="plan-summary-banner">
+        ✅ <strong>${plannedCount} course${plannedCount !== 1 ? 's' : ''}</strong> already accounted for by your semester plan.
+        ${recs.length === 0
+          ? ' All remaining requirements are covered! 🎉'
+          : ` <strong>${recs.length}</strong> gap${recs.length !== 1 ? 's' : ''} still need scheduling.`}
+      </div>`;
+  }
+
+  if (!listEl) return;
+  listEl.innerHTML = '';
+  if (!recs.length) return;
+
+  const groups = { high: [], medium: [], low: [] };
+  recs.forEach(r => groups[r.priority].push(r));
+  const labels = {
+    high:   '⭐ Still Required — Core',
+    medium: '📘 Still Required — Gen Ed',
+    low:    '🎯 Electives Still Needed'
+  };
+
+  Object.entries(groups).forEach(([key, items]) => {
+    if (!items.length) return;
+    const group = document.createElement('div');
+    group.className = 'recommendation-group';
+    group.innerHTML = `<div class="rec-group-title">${labels[key]}</div>`;
+    items.forEach(rec => {
+      const card = document.createElement('div');
+      card.className = `rec-card priority-${rec.priority}`;
+      card.innerHTML = `
+        <div class="rec-priority-dot priority-${rec.priority}"></div>
+        <div class="rec-info">
+          <div class="rec-code">${rec.code}</div>
+          <div class="rec-name">${rec.name}</div>
+          <div class="rec-reason">${rec.reason}</div>
+        </div>
+        <div class="rec-credits">${rec.credits} cr</div>`;
+      group.appendChild(card);
+    });
+    listEl.appendChild(group);
+  });
+}
+
+// ===== FULL MAP RENDERER =====
+function renderFullMap() {
+  const listEl  = document.getElementById('fullmap-list');
+  const emptyEl = document.getElementById('fullmap-empty');
+  if (!state.customTerms.length) {
+    if (listEl)  listEl.innerHTML = '';
+    if (emptyEl) emptyEl.style.display = 'block';
+    return;
+  }
+  if (emptyEl) emptyEl.style.display = 'none';
+  if (!listEl) return;
+  listEl.innerHTML = '';
+
+  if (!state.selectedMajor) return;
+  const major = MAJORS_DATA[state.selectedMajor];
+
+  // Build a flat list of all major courses (excluding placeholders)
+  const allMajorCourses = [];
+  Object.values(major.categories).forEach(cat => {
+    (cat.courses || []).forEach(c => {
+      if (c.code !== 'GEN-ELEC' && !c.code.startsWith('ELEC')) allMajorCourses.push(c);
+    });
+  });
+
+  // Running set of codes "available as completed" for prereq checking per term
+  // Starts from takenCourses (already passed), grows as we walk through terms
+  const completedCodes = new Set(
+    Object.values(state.takenCourses)
+      .filter(c => c.grade !== 'F' && c.grade !== 'W' && c.grade !== 'IP')
+      .map(c => c.code)
+  );
+
+  // Codes already placed in some term (to avoid duplicate suggestions)
+  const allPlannedCodes = new Set(
+    state.customTerms.flatMap(t => t.courses.map(c => c.code))
+  );
+
+  state.customTerms.forEach((term, idx) => {
+    const block = document.createElement('div');
+    block.className = 'fullmap-term-block';
+
+    const credCount = term.courses.reduce((s, c) => s + (c.credits || 0), 0);
+    const isEmpty   = term.courses.length === 0;
+
+    // Header
+    const header = document.createElement('div');
+    header.className = 'fullmap-term-header';
+    header.innerHTML = `
+      <div class="fullmap-term-title">
+        <span class="fullmap-term-name">${escHtml(term.name)}</span>
+        ${isEmpty ? '<span class="fullmap-badge-empty">Empty</span>' : ''}
+      </div>
+      <span class="fullmap-term-credits">${credCount} cr</span>`;
+    block.appendChild(header);
+
+    const body = document.createElement('div');
+    body.className = 'fullmap-term-body';
+
+    if (!isEmpty) {
+      // Render planned courses as solid rec-cards
+      term.courses.forEach(c => {
+        const card = document.createElement('div');
+        card.className = 'rec-card fullmap-planned-card';
+        card.innerHTML = `
+          <div class="rec-priority-dot priority-high"></div>
+          <div class="rec-info">
+            <div class="rec-code">${c.code}</div>
+            <div class="rec-name">${c.name}</div>
+            <div class="rec-reason">Planned for this term</div>
+          </div>
+          <div class="rec-credits">${c.credits} cr</div>`;
+        body.appendChild(card);
+      });
+    } else {
+      // Find courses whose prereqs are met by completedCodes so far
+      // and that aren't already placed in another term
+      const suggestions = allMajorCourses.filter(c => {
+        if (allPlannedCodes.has(c.code)) return false;          // already in plan
+        if (completedCodes.has(c.code))  return false;          // already taken
+        return (c.prereqs || []).every(pre => completedCodes.has(pre)); // prereqs met
+      });
+
+      if (suggestions.length === 0) {
+        const msg = document.createElement('div');
+        msg.className = 'fullmap-no-suggestions';
+        msg.textContent = 'No courses available yet — prerequisites not met for remaining courses.';
+        body.appendChild(msg);
+      } else {
+        const label = document.createElement('div');
+        label.className = 'fullmap-suggest-label';
+        label.textContent = '💡 Available to schedule in this term:';
+        body.appendChild(label);
+        suggestions.forEach(c => {
+          const card = document.createElement('div');
+          card.className = 'rec-card fullmap-suggest-card';
+          card.innerHTML = `
+            <div class="rec-priority-dot priority-low"></div>
+            <div class="rec-info">
+              <div class="rec-code">${c.code}</div>
+              <div class="rec-name">${c.name}</div>
+              <div class="rec-reason">Prerequisites met by this point in your plan</div>
+            </div>
+            <div class="rec-credits">${c.credits} cr</div>`;
+          body.appendChild(card);
+        });
+      }
+    }
+
+    block.appendChild(body);
+    listEl.appendChild(block);
+
+    // After processing this term, mark its planned courses as completed
+    // so subsequent terms can use them as met prerequisites
+    term.courses.forEach(c => completedCodes.add(c.code));
+  });
 }
 
 function renderRoadmap(filter = 'all') {
@@ -926,6 +1546,26 @@ function renderSuggestedTimeline(isQ) {
     timeline.appendChild(block);
     if (isExpanded) state.expandedTerms.add(term.n);
   });
+}
+/** Render the recommendation cards into the new section */
+function renderRecommendations(list) {
+  const container = document.getElementById("recommendations");
+  if (!container) return;
+
+  if (!list || list.length === 0) {
+    container.innerHTML = `<p class="no-recs">No recommendations available for the selected term.</p>`;
+    return;
+  }
+
+  container.innerHTML = list
+    .map(rec => `
+      <div class="rec-card glass-card">
+        <h3>${rec.courseCode}: ${rec.courseName}</h3>
+        <p class="rec-term">${rec.termLabel}</p>
+        <p class="rec-reason">${rec.reason}</p>
+      </div>
+    `)
+    .join("");
 }
 
 function setActiveTerm(termId) {
@@ -1586,6 +2226,61 @@ function findCourse(major, code) {
 
 // ===== INIT =====
 renderCollegeList();
-renderMajorGrid();
+initCollegeDropdown();
+renderMajorList();
+initMajorDropdown();
 const initialAiCfg = getChatAiConfig();
 setChatAiStatus(initialAiCfg ? 'ready' : 'fallback', initialAiCfg ? 'AI + planner context' : 'AI missing config · Planner fallback');
+
+// ===== GLOBAL EXPORTS FOR INLINE HTML HANDLERS =====
+// app.js is loaded as type="module" so functions are scoped to the module.
+// Every function referenced by onclick/oninput/onchange in the HTML must be
+// explicitly assigned to window so the browser's inline handler can find it.
+Object.assign(window, {
+  // College selection
+  filterColleges,
+  selectCollege,
+  clearCollege,
+
+  // Major selection
+  filterMajors,
+  selectMajor,
+  clearMajor,
+
+  // Planner controls
+  updatePlannerStartYear,
+  updatePlannerAnchorDate,
+  setSelectedPlannerTerm,
+  selectRecommenderTerm,
+
+  // Req tabs / course management
+  switchReqTab,
+  addCourse,
+  removeCourse,
+
+  // Recommendations
+  GenerateRecommendations,
+  generateRecommendations,
+
+  // Tab navigation
+  switchTab,
+
+  // Semester plan
+  setSemView,
+  toggleTerm,
+  setActiveTerm,
+  editTermCourse,
+  addCustomTerm,
+  removeCustomTerm,
+  removeCourseFromTerm,
+
+  // Roadmap
+  filterRoadmap,
+  switchRoadmapMode,
+  renderPlanRoadmap,
+  renderFullMap,
+
+  // Chat
+  sendChatMessage,
+  sendQuickQuestion,
+});

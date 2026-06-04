@@ -8,6 +8,28 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <!-- TEMP DIAGNOSTIC: catch JS errors and show them on-screen -->
+  <script>
+    window.__errors = [];
+    window.onerror = function(msg, src, line, col, err) {
+      window.__errors.push((err ? err.stack : msg) + ' [' + (src||'').split('/').pop() + ':' + line + ']');
+      showErrBanner();
+    };
+    window.addEventListener('unhandledrejection', function(e) {
+      window.__errors.push('Promise rejection: ' + (e.reason && e.reason.stack ? e.reason.stack : String(e.reason)));
+      showErrBanner();
+    });
+    function showErrBanner() {
+      var b = document.getElementById('__err_banner');
+      if (!b) {
+        b = document.createElement('div');
+        b.id = '__err_banner';
+        b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#c0392b;color:#fff;font:13px/1.4 monospace;padding:10px 16px;white-space:pre-wrap;max-height:40vh;overflow-y:auto;';
+        document.body ? document.body.prepend(b) : document.addEventListener('DOMContentLoaded', function(){ document.body.prepend(b); });
+      }
+      b.textContent = '⚠ JS ERRORS (temp debug banner):\n' + window.__errors.join('\n\n');
+    }
+  </script>
 </head>
 <body>
   <div class="bg-blob blob1"></div>
@@ -29,13 +51,19 @@
       </div>
 
       <nav class="nav-tabs">
+        <button class="btn-primary btn-full" onclick="generateRecommendations()">
+          ✨ Get Course Recommendations
+        </button>
+
         <button class="nav-btn active" data-tab="planner" id="tab-planner">Course Planner</button>
         <button class="nav-btn" data-tab="semester" id="tab-semester">Semester Plan</button>
         <button class="nav-btn" data-tab="roadmap" id="tab-roadmap">My Roadmap</button>
         <button class="nav-btn" data-tab="chat" id="tab-chat">
+
           AI Advisor
           <span class="chat-badge">●</span>
         </button>
+
       </nav>
     </div>
   </header>
@@ -52,10 +80,12 @@
           <h2 class="card-title">Select Your College</h2>
           <p class="card-subtitle">We'll automatically detect whether your school uses a semester or quarter system.</p>
         </div>
-        <div class="college-search-wrap">
-          <input type="text" id="college-search" placeholder="🔍  Search colleges…" class="college-search-input" oninput="filterColleges(this.value)" autocomplete="off" />
+        <div class="college-dropdown" id="college-dropdown">
+          <div class="college-search-wrap">
+            <input type="text" id="college-search" placeholder="🔍  Search colleges…" class="college-search-input" oninput="filterColleges(this.value)" autocomplete="off" />
+          </div>
+          <div class="college-list" id="college-list"></div>
         </div>
-        <div class="college-list" id="college-list"></div>
         <div class="selected-college-bar" id="selected-college-bar" style="display:none">
           <div class="selected-college-info">
             <span class="sel-college-name" id="sel-college-name"></span>
@@ -100,15 +130,12 @@
         <div class="card-header">
           <div class="step-badge">Step 2</div>
           <h2 class="card-title">Select a Term</h2>
-          <p class="card-subtitle">Choose the term you want to plan courses for. Only the previous and current terms are shown.</p>
+          <p class="card-subtitle">Choose the academic term you want to plan or enter courses for.</p>
         </div>
-        <div class="term-recommender-list" id="term-recommender-list"></div>
-        <div class="selected-term-bar" id="selected-term-bar" style="display:none">
-          <div class="selected-term-info">
-            <span class="sel-term-label" id="sel-term-label"></span>
-            <span class="sel-term-status" id="sel-term-status"></span>
-          </div>
-          <button class="btn-ghost" onclick="clearRecommenderTerm()">✕ Remove Term</button>
+        <div class="term-dropdown-wrap">
+          <select id="term-recommender-select" onchange="selectRecommenderTerm(this.value)" class="term-recommender-select">
+            <option value="">— Select a term —</option>
+          </select>
         </div>
       </div>
 
@@ -119,10 +146,15 @@
           <h2 class="card-title">Select Your Major</h2>
           <p class="card-subtitle">We'll load your graduation requirements automatically.</p>
         </div>
-        <div class="major-grid" id="major-grid"></div>
+        <div class="major-dropdown" id="major-dropdown">
+          <div class="major-search-wrap">
+            <input type="text" id="major-search" placeholder="🔍  Search majors…" class="major-search-input" oninput="filterMajors(this.value)" autocomplete="off" />
+          </div>
+          <div class="major-list" id="major-list"></div>
+        </div>
         <div class="selected-major-bar" id="selected-major-bar" style="display:none">
           <div class="selected-major-info">
-            <span id="selected-major-icon"></span>
+            <span id="selected-major-icon" class="major-icon-span"></span>
             <span id="selected-major-name"></span>
           </div>
           <button class="btn-ghost" onclick="clearMajor()">Change Major</button>
@@ -197,7 +229,8 @@
           <div class="gpa-item"><span class="gpa-label">Credits Completed</span><span class="gpa-value" id="credits-value">0</span></div>
           <div class="gpa-item"><span class="gpa-label">Credits Remaining</span><span class="gpa-value" id="credits-remaining">0</span></div>
         </div>
-        <button class="btn-primary btn-full" onclick="generateRecommendations()">✨ Get Course Recommendations</button>
+        <button class="btn-primary btn-full" onclick="GenerateRecommendations()">✨ Get Course Recommendations</button>
+        <section id="recommendations"></section>
       </div>
     </section>
 
@@ -257,7 +290,14 @@
       <div class="card" id="roadmap-card">
         <div class="card-header">
           <h2 class="card-title">📍 My Roadmap</h2>
-          <p class="card-subtitle">Prerequisite-aware recommendations based on your completed courses and grades.</p>
+          <p class="card-subtitle" id="roadmap-subtitle">Prerequisite-aware recommendations based on your completed courses and grades.</p>
+        </div>
+
+        <!-- Mode toggle (hidden until recommendations are generated) -->
+        <div class="roadmap-mode-toggle" id="roadmap-mode-toggle" style="display:none">
+          <button class="mode-btn active" id="mode-btn-basic" onclick="switchRoadmapMode('basic', this)">📋 All Gaps</button>
+          <button class="mode-btn" id="mode-btn-plan" onclick="switchRoadmapMode('plan', this)">📅 Gaps Only</button>
+          <button class="mode-btn" id="mode-btn-fullmap" onclick="switchRoadmapMode('fullmap', this)">🗓️ Full Map</button>
         </div>
         <div id="roadmap-empty" class="empty-state">
           <div class="empty-icon">🗺️</div>
@@ -280,6 +320,28 @@
             <span class="legend-item"><span class="legend-dot priority-retake"></span>Retake Suggested</span>
           </div>
         </div>
+
+        <!-- Plan-based view (new) -->
+        <div id="roadmap-plan-content" style="display:none">
+          <div id="plan-recs-summary"></div>
+          <div id="plan-recs-list"></div>
+          <div id="plan-recs-empty" class="empty-state" style="display:none">
+            <div class="empty-icon">📅</div>
+            <p>Add courses to your Semester Plan to use Plan-Based recommendations.</p>
+            <button class="btn-ghost" onclick="switchTab('semester')">Go to Semester Plan</button>
+          </div>
+        </div>
+
+        <!-- Full Map view (new) -->
+        <div id="roadmap-fullmap-content" style="display:none">
+          <div id="fullmap-list"></div>
+          <div id="fullmap-empty" class="empty-state" style="display:none">
+            <div class="empty-icon">🗓️</div>
+            <p>Build your Semester Plan first to see the Full Map.</p>
+            <button class="btn-ghost" onclick="switchTab('semester')">Go to Semester Plan</button>
+          </div>
+        </div>
+
       </div>
     </section>
 
@@ -338,6 +400,7 @@
   </main>
 
   <script src="data.js"></script>
-  <script src="app.js"></script>
+<script src="app.js" type="module"></script>
+
 </body>
 </html>
