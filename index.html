@@ -247,6 +247,7 @@
               <div class="sem-view-toggle">
                 <button class="seg-btn active" data-view="suggested" onclick="setSemView('suggested', this)">Suggested</button>
                 <button class="seg-btn" data-view="custom" onclick="setSemView('custom', this)">My Plan</button>
+                <button class="seg-btn" data-view="futurerecs" onclick="setSemView('futurerecs', this)">🔮 Future Recs</button>
               </div>
             </div>
           </div>
@@ -282,6 +283,27 @@
             <div class="pool-grid" id="course-pool"></div>
           </div>
         </div>
+
+        <!-- Future Recs view -->
+        <div id="sem-futurerecs-view" style="display:none">
+          <div class="futurerecs-header">
+            <div class="futurerecs-intro">
+              <span class="futurerecs-intro-icon">🔮</span>
+              <div>
+                <div class="futurerecs-intro-title">Smart Future Schedule</div>
+                <div class="futurerecs-intro-desc">Term-by-term schedule using your <strong>My Plan</strong> courses first, then auto-filled recommendations.</div>
+              </div>
+            </div>
+            <div class="futurerecs-summary-strip" id="futurerecs-summary-strip" style="display:none"></div>
+          </div>
+          <div id="futurerecs-plan-banner"></div>
+          <div class="futurerecs-empty" id="futurerecs-empty" style="display:none">
+            <div class="empty-icon">🔮</div>
+            <p>Select your college and major in the <strong>Course Planner</strong> to generate future term recommendations.</p>
+            <button class="btn-primary" onclick="switchTab('planner')">Go to Planner</button>
+          </div>
+          <div class="futurerecs-timeline" id="futurerecs-timeline"></div>
+        </div>
       </div>
     </section>
 
@@ -297,6 +319,7 @@
         <div class="roadmap-mode-toggle" id="roadmap-mode-toggle" style="display:none">
           <button class="mode-btn active" id="mode-btn-basic" onclick="switchRoadmapMode('basic', this)">📋 All Gaps</button>
           <button class="mode-btn" id="mode-btn-plan" onclick="switchRoadmapMode('plan', this)">📅 Gaps Only</button>
+          <button class="mode-btn" id="mode-btn-termschedule" onclick="switchRoadmapMode('termschedule', this)">📆 By Term</button>
           <button class="mode-btn" id="mode-btn-fullmap" onclick="switchRoadmapMode('fullmap', this)">🗓️ Full Map</button>
         </div>
         <div id="roadmap-empty" class="empty-state">
@@ -330,6 +353,22 @@
             <p>Add courses to your Semester Plan to use Plan-Based recommendations.</p>
             <button class="btn-ghost" onclick="switchTab('semester')">Go to Semester Plan</button>
           </div>
+        </div>
+
+        <!-- Term schedule view (plan-aware, term-by-term) -->
+        <div id="roadmap-termschedule-content" style="display:none">
+          <div class="futurerecs-header">
+            <div class="futurerecs-intro">
+              <span class="futurerecs-intro-icon">📆</span>
+              <div>
+                <div class="futurerecs-intro-title">Term-by-Term Schedule</div>
+                <div class="futurerecs-intro-desc">Future terms filled with your <strong>My Plan</strong> courses first, then smart recommendations for remaining credits.</div>
+              </div>
+            </div>
+            <div class="futurerecs-summary-strip" id="roadmap-termschedule-summary" style="display:none"></div>
+          </div>
+          <div id="roadmap-termschedule-plan-banner"></div>
+          <div class="futurerecs-timeline" id="roadmap-termschedule-timeline"></div>
         </div>
 
         <!-- Full Map view (new) -->

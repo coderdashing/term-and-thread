@@ -20,7 +20,7 @@ const state = {
   semView: 'suggested',    // 'suggested' | 'custom'
   customTerms: [],         // [{ id, name, courses: [courseObj] }]
   expandedTerms: new Set(),// term indices that are open
-  roadmapMode: 'basic',    // 'basic' | 'plan'
+  roadmapMode: 'basic',    // 'basic' | 'plan' | 'termschedule' | 'fullmap'
 };
 // Expose state on window so cross-module code (e.g. recommendations.js) can access it
 window.state = state;
@@ -331,7 +331,12 @@ function switchTab(tabId) {
   document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
   document.getElementById('tab-content-' + tabId).classList.add('active');
   document.getElementById('tab-' + tabId).classList.add('active');
-  if (tabId === 'roadmap' && state.recommendations.length > 0) renderRoadmap();
+  if (tabId === 'roadmap' && state.recommendations.length > 0) {
+    if (state.roadmapMode === 'termschedule') renderTermScheduleRoadmap();
+    else if (state.roadmapMode === 'plan') renderPlanRoadmap();
+    else if (state.roadmapMode === 'fullmap') renderFullMap();
+    else renderRoadmap();
+  }
   if (tabId === 'semester') renderSemesterPlan();
 }
 document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -1104,6 +1109,8 @@ function generateRecommendations() {
   const basicBtn = document.getElementById('mode-btn-basic');
   if (basicBtn) basicBtn.classList.add('active');
   document.getElementById('roadmap-plan-content').style.display = 'none';
+  const termScheduleReset = document.getElementById('roadmap-termschedule-content');
+  if (termScheduleReset) termScheduleReset.style.display = 'none';
   document.getElementById('roadmap-fullmap-content').style.display = 'none';
   renderRoadmap();
   // Show mode toggle now that we have results
@@ -1117,13 +1124,15 @@ function switchRoadmapMode(mode, btn) {
   state.roadmapMode = mode;
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
-  const basicEl   = document.getElementById('roadmap-content');
-  const planEl    = document.getElementById('roadmap-plan-content');
-  const fullmapEl = document.getElementById('roadmap-fullmap-content');
-  const subtitle  = document.getElementById('roadmap-subtitle');
-  basicEl.style.display   = 'none';
-  planEl.style.display    = 'none';
-  fullmapEl.style.display = 'none';
+  const basicEl        = document.getElementById('roadmap-content');
+  const planEl         = document.getElementById('roadmap-plan-content');
+  const termScheduleEl = document.getElementById('roadmap-termschedule-content');
+  const fullmapEl      = document.getElementById('roadmap-fullmap-content');
+  const subtitle       = document.getElementById('roadmap-subtitle');
+  basicEl.style.display        = 'none';
+  planEl.style.display         = 'none';
+  if (termScheduleEl) termScheduleEl.style.display = 'none';
+  fullmapEl.style.display      = 'none';
   if (mode === 'basic') {
     basicEl.style.display = 'block';
     if (subtitle) subtitle.textContent = 'Prerequisite-aware recommendations based on your completed courses and grades.';
@@ -1131,6 +1140,10 @@ function switchRoadmapMode(mode, btn) {
     planEl.style.display  = 'block';
     if (subtitle) subtitle.textContent = 'Courses still needed beyond what you have taken or already planned.';
     renderPlanRoadmap();
+  } else if (mode === 'termschedule') {
+    if (termScheduleEl) termScheduleEl.style.display = 'block';
+    if (subtitle) subtitle.textContent = 'Term-by-term schedule that respects your future plan and chains prerequisites.';
+    renderTermScheduleRoadmap();
   } else {
     fullmapEl.style.display = 'block';
     if (subtitle) subtitle.textContent = 'Your full semester-by-semester plan with suggestions for empty terms.';
@@ -1441,17 +1454,23 @@ function setSemView(view, btn) {
   btn.classList.add('active');
   document.getElementById('sem-suggested-view').style.display = view === 'suggested' ? 'block' : 'none';
   document.getElementById('sem-custom-view').style.display = view === 'custom' ? 'block' : 'none';
+  const futureRecsEl = document.getElementById('sem-futurerecs-view');
+  if (futureRecsEl) futureRecsEl.style.display = view === 'futurerecs' ? 'block' : 'none';
   if (view === 'custom') renderCustomPlan();
+  if (view === 'futurerecs') renderFutureRecsTimeline();
 }
 
 function renderSemesterPlan() {
   const emptyEl = document.getElementById('sem-empty');
   const suggestedView = document.getElementById('sem-suggested-view');
   const customView = document.getElementById('sem-custom-view');
+  const futureRecsView = document.getElementById('sem-futurerecs-view');
   const controls = document.getElementById('sem-controls');
   if (!state.selectedMajor || !state.selectedCollege) {
     emptyEl.style.display = 'block'; suggestedView.style.display = 'none';
-    customView.style.display = 'none'; controls.style.display = 'none'; return;
+    customView.style.display = 'none';
+    if (futureRecsView) futureRecsView.style.display = 'none';
+    controls.style.display = 'none'; return;
   }
   emptyEl.style.display = 'none'; controls.style.display = 'flex';
   const isQ = state.selectedCollege.system === 'quarter';
@@ -1459,12 +1478,18 @@ function renderSemesterPlan() {
   document.getElementById('custom-term-label').textContent = termLabelWord;
   document.getElementById('sem-plan-subtitle').textContent =
     `View the suggested ${termLabelWord} schedule for ${MAJORS_DATA[state.selectedMajor].name} at ${state.selectedCollege.name}.`;
+  suggestedView.style.display = 'none';
+  customView.style.display = 'none';
+  if (futureRecsView) futureRecsView.style.display = 'none';
   if (state.semView === 'suggested') {
-    suggestedView.style.display = 'block'; customView.style.display = 'none';
+    suggestedView.style.display = 'block';
     renderSuggestedTimeline(isQ);
-  } else {
-    suggestedView.style.display = 'none'; customView.style.display = 'block';
+  } else if (state.semView === 'custom') {
+    customView.style.display = 'block';
     renderCustomPlan();
+  } else if (state.semView === 'futurerecs') {
+    if (futureRecsView) futureRecsView.style.display = 'block';
+    renderFutureRecsTimeline();
   }
 }
 
@@ -1547,6 +1572,269 @@ function renderSuggestedTimeline(isQ) {
     if (isExpanded) state.expandedTerms.add(term.n);
   });
 }
+// ===== FUTURE RECS TIMELINE (plan-aware) =====
+
+function getFutureAlignedCustomTerms() {
+  const startIdx = state.customTerms.findIndex(t => t.status !== 'completed' && !t.locked);
+  if (startIdx === -1) return state.customTerms.length ? [] : [];
+  return state.customTerms.slice(startIdx);
+}
+
+function buildMajorCoursePool(completedCodes) {
+  if (!state.selectedMajor) return [];
+  const major = MAJORS_DATA[state.selectedMajor];
+  const prioritized = [];
+  const catPriority = { core: 'high', general: 'medium', electives: 'low' };
+  Object.entries(major.categories).forEach(([catKey, cat]) => {
+    (cat.courses || []).forEach(c => {
+      if (c.code === 'GEN-ELEC' || c.code.startsWith('ELEC')) return;
+      if (completedCodes.has(c.code)) return;
+      prioritized.push({ ...c, priority: catPriority[catKey] || 'low', catKey });
+    });
+  });
+  return prioritized;
+}
+
+function pickRecommendedForTerm(prioritized, placedCodes, maxCr, existingCredCount) {
+  const available = prioritized.filter(c => {
+    if (placedCodes.has(c.code)) return false;
+    return (c.prereqs || []).every(pre => placedCodes.has(pre));
+  });
+  if (!available.length) return [];
+
+  const order = { high: 0, medium: 1, low: 2 };
+  available.sort((a, b) => order[a.priority] - order[b.priority]);
+
+  let credCount = existingCredCount;
+  const picked = [];
+  for (const c of available) {
+    if (credCount + c.credits > maxCr) continue;
+    picked.push({ ...c, source: 'recommended' });
+    placedCodes.add(c.code);
+    credCount += c.credits;
+  }
+  return picked;
+}
+
+/**
+ * generateFutureRecsTimeline — walks future terms in order, chaining prereqs.
+ * Honors courses already placed in My Plan (customTerms) before auto-filling gaps.
+ */
+function generateFutureRecsTimeline() {
+  if (!state.selectedCollege || !state.selectedMajor) return { terms: [], plannedCount: 0 };
+  const maxCr = getCollegeMaxCredits(state.selectedCollege);
+
+  const completedCodes = new Set(
+    Object.values(state.takenCourses)
+      .filter(c => c.grade !== 'F' && c.grade !== 'W' && c.grade !== 'IP')
+      .map(c => c.code)
+  );
+
+  const alignedPlanTerms = getFutureAlignedCustomTerms();
+  const plannedCount = new Set(
+    alignedPlanTerms.flatMap(t => (t.courses || []).map(c => c.code))
+  ).size;
+
+  const prioritized = buildMajorCoursePool(completedCodes);
+
+  const now = getPlannerAnchorDate();
+  const currentYear = now.getFullYear();
+  const terms = getCollegeTerms(state.selectedCollege);
+  const rawIdx = getAcademicTermIndex(state.selectedCollege, now) - 1;
+  const currentTermIdx = Math.max(0, Math.min(rawIdx, terms.length - 1));
+  const currentKey = `${currentYear}|${currentTermIdx}`;
+
+  const sequence = getPlannerTermSequence(state.selectedCollege);
+  let startIdx = sequence.findIndex(item => item.key === currentKey);
+  if (startIdx === -1) startIdx = 0;
+  const futureSequence = sequence.slice(startIdx);
+
+  const termResults = [];
+  const placedCodes = new Set(completedCodes);
+
+  for (let idx = 0; idx < futureSequence.length; idx++) {
+    const termItem = futureSequence[idx];
+    const planTerm = alignedPlanTerms[idx];
+    const plannedCourses = (planTerm?.courses || []).map(c => ({
+      code: c.code,
+      name: c.name,
+      credits: c.credits,
+      priority: 'high',
+      source: 'plan',
+      prereqs: findCourse(MAJORS_DATA[state.selectedMajor], c.code)?.prereqs || []
+    }));
+
+    let credCount = plannedCourses.reduce((s, c) => s + c.credits, 0);
+    plannedCourses.forEach(c => placedCodes.add(c.code));
+
+    const recommended = pickRecommendedForTerm(prioritized, placedCodes, maxCr, credCount);
+    credCount += recommended.reduce((s, c) => s + c.credits, 0);
+
+    const termCourses = [...plannedCourses, ...recommended];
+    const empty = termCourses.length === 0;
+
+    termResults.push({
+      termLabel: termItem.label,
+      termKey: termItem.key,
+      planTermName: planTerm?.name || '',
+      courses: termCourses,
+      credCount,
+      plannedInTerm: plannedCourses.length,
+      recommendedInTerm: recommended.length,
+      empty
+    });
+
+    const remaining = prioritized.filter(c => !placedCodes.has(c.code));
+    const hasMorePlanTerms = idx < alignedPlanTerms.length - 1;
+    if (remaining.length === 0 && !hasMorePlanTerms) break;
+    if (empty && remaining.length > 0 && !hasMorePlanTerms) {
+      const canScheduleLater = remaining.some(c =>
+        !(c.prereqs || []).every(pre => placedCodes.has(pre))
+      );
+      if (!canScheduleLater) break;
+    }
+  }
+
+  return { terms: termResults, plannedCount };
+}
+
+function renderFutureRecsTimelineView(targets = {}) {
+  const timelineId  = targets.timelineId || 'futurerecs-timeline';
+  const summaryId   = targets.summaryId || 'futurerecs-summary-strip';
+  const emptyId     = targets.emptyId || 'futurerecs-empty';
+  const bannerId    = targets.bannerId || null;
+  const blockPrefix = targets.blockPrefix || 'frt';
+
+  const timelineEl = document.getElementById(timelineId);
+  const emptyEl    = emptyId ? document.getElementById(emptyId) : null;
+  const summaryEl  = summaryId ? document.getElementById(summaryId) : null;
+  const bannerEl   = bannerId ? document.getElementById(bannerId) : null;
+
+  if (!state.selectedCollege || !state.selectedMajor) {
+    if (timelineEl) timelineEl.innerHTML = '';
+    if (emptyEl) emptyEl.style.display = 'block';
+    if (summaryEl) summaryEl.style.display = 'none';
+    if (bannerEl) bannerEl.innerHTML = '';
+    return;
+  }
+  if (emptyEl) emptyEl.style.display = 'none';
+
+  const { terms: data, plannedCount } = generateFutureRecsTimeline();
+
+  if (bannerEl) {
+    if (plannedCount > 0) {
+      bannerEl.innerHTML = `<div class="plan-summary-banner">📅 <strong>${plannedCount} course${plannedCount !== 1 ? 's' : ''}</strong> from your <strong>My Plan</strong> are locked into this schedule. Remaining credits are filled with recommendations.</div>`;
+    } else {
+      bannerEl.innerHTML = `<div class="plan-summary-banner plan-summary-neutral">No courses in <strong>My Plan</strong> yet — showing a fully auto-generated schedule. Add courses in <strong>Semester Plan → My Plan</strong> to personalize.</div>`;
+    }
+  }
+
+  if (!data.length) {
+    if (timelineEl) timelineEl.innerHTML = '<div class="futurerecs-all-done"><span class="empty-icon">🎉</span><p>All required courses are already taken or planned — you\'re on track for graduation!</p></div>';
+    if (summaryEl) summaryEl.style.display = 'none';
+    return;
+  }
+
+  const totalTerms   = data.filter(t => !t.empty).length;
+  const totalCourses = data.reduce((s, t) => s + t.courses.length, 0);
+  const totalCredits = data.reduce((s, t) => s + t.credCount, 0);
+  const totalPlanned = data.reduce((s, t) => s + t.plannedInTerm, 0);
+  const lastTermLabel = data[data.length - 1]?.termLabel || '';
+  if (summaryEl) {
+    summaryEl.style.display = 'flex';
+    summaryEl.innerHTML = `
+      <div class="futurerecs-stat"><span class="futurerecs-stat-val">${totalTerms}</span><span class="futurerecs-stat-lbl">Terms projected</span></div>
+      <div class="futurerecs-stat"><span class="futurerecs-stat-val">${totalPlanned}</span><span class="futurerecs-stat-lbl">From your plan</span></div>
+      <div class="futurerecs-stat"><span class="futurerecs-stat-val">${totalCourses}</span><span class="futurerecs-stat-lbl">Total courses</span></div>
+      <div class="futurerecs-stat"><span class="futurerecs-stat-val">${totalCredits}</span><span class="futurerecs-stat-lbl">Credits scheduled</span></div>
+      <div class="futurerecs-stat"><span class="futurerecs-stat-val est">${escHtml(lastTermLabel)}</span><span class="futurerecs-stat-lbl">Est. final term</span></div>
+    `;
+  }
+
+  if (!timelineEl) return;
+  timelineEl.innerHTML = '';
+
+  const priorityMeta = {
+    high:   { label: 'Core Required',   dotClass: 'priority-high',   icon: '⭐' },
+    medium: { label: 'Gen Ed Required', dotClass: 'priority-medium', icon: '📘' },
+    low:    { label: 'Elective',        dotClass: 'priority-low',    icon: '🎯' }
+  };
+
+  data.forEach((term, idx) => {
+    const block = document.createElement('div');
+    block.className = 'futurerec-term-block' + (term.empty ? ' futurerec-empty-term' : '');
+    const isFirst = idx === 0;
+    const bodyId = `${blockPrefix}-${idx}`;
+
+    block.innerHTML = `
+      <div class="futurerec-term-header">
+        <div class="futurerec-term-left">
+          <div class="futurerec-term-label">${escHtml(term.termLabel)}</div>
+          ${term.planTermName ? `<span class="futurerec-plan-name">${escHtml(term.planTermName)}</span>` : ''}
+          ${isFirst ? '<span class="futurerec-badge-next">Next Up</span>' : ''}
+          ${term.empty ? '<span class="futurerec-badge-empty">No courses available yet</span>' : ''}
+        </div>
+        <div class="futurerec-term-right">
+          ${!term.empty ? `<span class="futurerec-credits">${term.credCount} cr</span><span class="futurerec-course-count">${term.courses.length} course${term.courses.length !== 1 ? 's' : ''}</span>` : ''}
+          <button class="futurerec-toggle" onclick="toggleFutureRecsTerm('${bodyId}')" aria-expanded="${isFirst ? 'true' : 'false'}">${isFirst ? '▲' : '▼'}</button>
+        </div>
+      </div>
+      <div class="futurerec-term-body ${isFirst ? '' : 'collapsed'}" id="${bodyId}">
+        ${term.empty
+          ? '<div class="futurerec-waiting">⏳ Waiting for prerequisites to become available from earlier terms.</div>'
+          : term.courses.map(c => {
+              const isPlanned = c.source === 'plan';
+              const meta = isPlanned
+                ? { label: 'In Your Plan', dotClass: 'priority-high', icon: '📌' }
+                : (priorityMeta[c.priority] || priorityMeta.low);
+              return `
+                <div class="futurerec-course-row${isPlanned ? ' futurerec-planned-row' : ''}">
+                  <div class="rec-priority-dot ${meta.dotClass}"></div>
+                  <div class="futurerec-course-info">
+                    <div class="futurerec-course-code">${escHtml(c.code)}</div>
+                    <div class="futurerec-course-name">${escHtml(c.name)}</div>
+                    ${c.prereqs && c.prereqs.length ? `<div class="futurerec-prereqs">Prereqs: ${c.prereqs.map(p => escHtml(p)).join(', ')}</div>` : ''}
+                  </div>
+                  <div class="futurerec-course-meta">
+                    <span class="futurerec-priority-tag ${isPlanned ? 'priority-tag-plan' : `priority-tag-${c.priority}`}">${meta.icon} ${meta.label}</span>
+                    <span class="futurerec-credits-badge">${c.credits} cr</span>
+                  </div>
+                </div>`;
+            }).join('')
+        }
+      </div>
+    `;
+    timelineEl.appendChild(block);
+  });
+}
+
+function renderFutureRecsTimeline() {
+  renderFutureRecsTimelineView({ bannerId: 'futurerecs-plan-banner' });
+}
+
+function renderTermScheduleRoadmap() {
+  renderFutureRecsTimelineView({
+    timelineId: 'roadmap-termschedule-timeline',
+    summaryId: 'roadmap-termschedule-summary',
+    emptyId: null,
+    bannerId: 'roadmap-termschedule-plan-banner',
+    blockPrefix: 'rts'
+  });
+}
+
+function toggleFutureRecsTerm(id) {
+  const body = document.getElementById(id);
+  if (!body) return;
+  const btn = body.previousElementSibling?.querySelector('.futurerec-toggle');
+  if (body.classList.contains('collapsed')) {
+    body.classList.remove('collapsed');
+    if (btn) { btn.textContent = '▲'; btn.setAttribute('aria-expanded', 'true'); }
+  } else {
+    body.classList.add('collapsed');
+    if (btn) { btn.textContent = '▼'; btn.setAttribute('aria-expanded', 'false'); }
+  }
+}
+
 /** Render the recommendation cards into the new section */
 function renderRecommendations(list) {
   const container = document.getElementById("recommendations");
@@ -2279,6 +2567,11 @@ Object.assign(window, {
   switchRoadmapMode,
   renderPlanRoadmap,
   renderFullMap,
+
+  // Future Recs / term schedule
+  renderFutureRecsTimeline,
+  renderTermScheduleRoadmap,
+  toggleFutureRecsTerm,
 
   // Chat
   sendChatMessage,
