@@ -49,6 +49,42 @@ function getCollegeTerms(college) {
   return college.system === 'quarter' ? ['Fall', 'Winter', 'Spring'] : ['Spring', 'Fall'];
 }
 
+/**
+ * getMajorsData() — returns the active major catalog for the current college.
+ * Uses university-specific data from UNIVERSITY_MAJORS when available,
+ * otherwise falls back to the generic MAJORS_DATA.
+ */
+function getMajorsData() {
+  const colId = state.selectedCollege?.id;
+  if (colId && typeof UNIVERSITY_MAJORS !== 'undefined' && UNIVERSITY_MAJORS[colId]) {
+    return UNIVERSITY_MAJORS[colId];
+  }
+  return MAJORS_DATA;
+}
+
+/**
+ * getActiveMajor() — returns the active major object for the currently selected major + college.
+ */
+function getActiveMajor() {
+  if (!state.selectedMajor) return null;
+  return getMajorsData()[state.selectedMajor] || MAJORS_DATA[state.selectedMajor] || null;
+}
+
+/**
+ * getActivePlan() — returns the quarter/semester plan for the current college + major.
+ * Uses UCD_QUARTER_PLANS for UC Davis, then QUARTER_PLANS / SEMESTER_PLANS otherwise.
+ */
+function getActivePlan() {
+  if (!state.selectedMajor || !state.selectedCollege) return null;
+  const colId = state.selectedCollege.id;
+  const isQ = state.selectedCollege.system === 'quarter';
+  if (colId === 'uc_davis' && typeof UCD_QUARTER_PLANS !== 'undefined') {
+    return UCD_QUARTER_PLANS[state.selectedMajor] || null;
+  }
+  if (isQ) return QUARTER_PLANS[state.selectedMajor] || null;
+  return SEMESTER_PLANS[state.selectedMajor] || null;
+}
+
 function getPlannerStartYear() {
   const parsed = parseInt(state.plannerStartYear, 10);
   if (Number.isFinite(parsed) && parsed >= PLANNER_YEAR_MIN && parsed <= PLANNER_YEAR_MAX) return parsed;
@@ -271,7 +307,7 @@ function getPlanTermIndex(termId) {
 }
 
 function getCourseEntry(code, grade = 'A') {
-  const major = MAJORS_DATA[state.selectedMajor];
+  const major = getActiveMajor();
   const course = findCourse(major, code);
   if (!course) return null;
   return { code: course.code, name: course.name, credits: course.credits, grade };
@@ -648,7 +684,8 @@ function renderMajorList(query = '') {
   if (!list) return;
   list.innerHTML = '';
   const lq = query.toLowerCase();
-  const filtered = Object.entries(MAJORS_DATA).filter(([key, major]) =>
+  const majorsData = getMajorsData();
+  const filtered = Object.entries(majorsData).filter(([key, major]) =>
     major.name.toLowerCase().includes(lq) || major.dept.toLowerCase().includes(lq)
   );
 
@@ -848,7 +885,7 @@ function switchReqTab(tab) {
 
 function renderRequirements(tab) {
   if (!state.selectedMajor) return;
-  const major = MAJORS_DATA[state.selectedMajor];
+  const major = getActiveMajor();
   const cat = major.categories[tab];
   const content = document.getElementById('req-content');
   if (!cat) { content.innerHTML = '<p style="color:var(--text-muted);font-size:14px;">No data.</p>'; return; }
@@ -884,7 +921,7 @@ function renderRequirements(tab) {
 
 function updateProgress() {
   if (!state.selectedMajor) return;
-  const major = MAJORS_DATA[state.selectedMajor];
+  const major = getActiveMajor();
   let totalReq = 0, completed = 0;
   ['core', 'general'].forEach(cat => {
     (major.categories[cat]?.courses || []).forEach(c => {
@@ -902,7 +939,7 @@ function updateProgress() {
 // ===== COURSES TAKEN =====
 function populateCourseSelect() {
   if (!state.selectedMajor) return;
-  const major = MAJORS_DATA[state.selectedMajor];
+  const major = getActiveMajor();
   const sel = document.getElementById('course-select');
   sel.innerHTML = '<option value="">— Select a course —</option>';
   Object.entries(major.categories).forEach(([, cat]) => {
@@ -1047,7 +1084,7 @@ function updateGPA() {
   const gpa = wtd > 0 ? (pts / wtd).toFixed(2) : '0.00';
   document.getElementById('gpa-value').textContent = gpa;
   document.getElementById('credits-value').textContent = total;
-  const major = MAJORS_DATA[state.selectedMajor];
+  const major = getActiveMajor();
   document.getElementById('credits-remaining').textContent = Math.max(0, major.totalCredits - total);
 }
 
@@ -1061,7 +1098,7 @@ function prereqsMet(prereqs) {
 
 function generateRecommendations() {
   if (!state.selectedMajor) return;
-  const major = MAJORS_DATA[state.selectedMajor];
+  const major = getActiveMajor();
   const taken = state.takenCourses;
   const recs = [];
   Object.values(taken).forEach(c => {
@@ -1154,7 +1191,7 @@ function switchRoadmapMode(mode, btn) {
 // ===== PLAN-BASED RECOMMENDER =====
 function generatePlanBasedRecommendations() {
   if (!state.selectedMajor) return { recs: [], plannedCount: 0 };
-  const major = MAJORS_DATA[state.selectedMajor];
+  const major = getActiveMajor();
   const taken = state.takenCourses;
 
   // All course codes already in the user's custom semester plan
@@ -1282,7 +1319,7 @@ function renderFullMap() {
   listEl.innerHTML = '';
 
   if (!state.selectedMajor) return;
-  const major = MAJORS_DATA[state.selectedMajor];
+  const major = getActiveMajor();
 
   // Build a flat list of all major courses (excluding placeholders)
   const allMajorCourses = [];
@@ -1477,7 +1514,7 @@ function renderSemesterPlan() {
   const termLabelWord = isQ ? 'quarters' : 'semesters';
   document.getElementById('custom-term-label').textContent = termLabelWord;
   document.getElementById('sem-plan-subtitle').textContent =
-    `View the suggested ${termLabelWord} schedule for ${MAJORS_DATA[state.selectedMajor].name} at ${state.selectedCollege.name}.`;
+    `View the suggested ${termLabelWord} schedule for ${getActiveMajor()?.name} at ${state.selectedCollege.name}.`;
   suggestedView.style.display = 'none';
   customView.style.display = 'none';
   if (futureRecsView) futureRecsView.style.display = 'none';
@@ -1494,9 +1531,9 @@ function renderSemesterPlan() {
 }
 
 function renderSuggestedTimeline(isQ) {
-  const plan = isQ ? QUARTER_PLANS[state.selectedMajor] : SEMESTER_PLANS[state.selectedMajor];
+  const plan = getActivePlan();
   if (!plan) return;
-  const major = MAJORS_DATA[state.selectedMajor];
+  const major = getActiveMajor();
   const timeline = document.getElementById('sem-timeline');
   timeline.innerHTML = '';
   const taken = state.takenCourses;
@@ -1582,7 +1619,7 @@ function getFutureAlignedCustomTerms() {
 
 function buildMajorCoursePool(completedCodes) {
   if (!state.selectedMajor) return [];
-  const major = MAJORS_DATA[state.selectedMajor];
+  const major = getActiveMajor();
   const prioritized = [];
   const catPriority = { core: 'high', general: 'medium', electives: 'low' };
   Object.entries(major.categories).forEach(([catKey, cat]) => {
@@ -1622,6 +1659,7 @@ function pickRecommendedForTerm(prioritized, placedCodes, maxCr, existingCredCou
  */
 function generateFutureRecsTimeline() {
   if (!state.selectedCollege || !state.selectedMajor) return { terms: [], plannedCount: 0 };
+  const major = getActiveMajor();
   const maxCr = getCollegeMaxCredits(state.selectedCollege);
 
   const completedCodes = new Set(
@@ -1661,7 +1699,7 @@ function generateFutureRecsTimeline() {
       credits: c.credits,
       priority: 'high',
       source: 'plan',
-      prereqs: findCourse(MAJORS_DATA[state.selectedMajor], c.code)?.prereqs || []
+      prereqs: findCourse(getActiveMajor(), c.code)?.prereqs || []
     }));
 
     let credCount = plannedCourses.reduce((s, c) => s + c.credits, 0);
@@ -1914,7 +1952,7 @@ function removeCustomTerm(id) {
 function addCourseToTerm(termId, code) {
   const term = state.customTerms.find(t => t.id === termId);
   if (!term) return;
-  const major = MAJORS_DATA[state.selectedMajor];
+  const major = getActiveMajor();
   const course = findCourse(major, code);
   if (!course) return;
   if (term.courses.some(c => c.code === code)) return;
@@ -1975,7 +2013,7 @@ function renderCustomPlan() {
 
 function renderCoursePool(scheduledCodes) {
   if (!state.selectedMajor) return;
-  const major = MAJORS_DATA[state.selectedMajor];
+  const major = getActiveMajor();
   const taken = state.takenCourses;
   const pool = document.getElementById('course-pool');
   pool.innerHTML = '';
@@ -2071,7 +2109,7 @@ function getChatAiConfig() {
 
 function buildChatPlannerContext() {
   const college = state.selectedCollege;
-  const major = state.selectedMajor ? MAJORS_DATA[state.selectedMajor] : null;
+  const major = state.selectedMajor ? getActiveMajor() : null;
   const takenList = Object.values(state.takenCourses);
   const completedCredits = takenList.reduce((sum, c) => sum + (isPassedCourse(c) ? c.credits : 0), 0);
   const gpa = takenList.length ? calculateGPA() : null;
@@ -2330,7 +2368,7 @@ function removeTyping() { document.getElementById('typing-indicator')?.remove();
 // ===== CHAT RESPONSE ENGINE =====
 function generateChatResponse(input) {
   const q = input.toLowerCase();
-  const major = state.selectedMajor ? MAJORS_DATA[state.selectedMajor] : null;
+  const major = state.selectedMajor ? getActiveMajor() : null;
   const college = state.selectedCollege;
   const taken = state.takenCourses;
   const takenList = Object.values(taken);
