@@ -965,14 +965,14 @@ const UCD_QUARTER_PLANS = {
   cs: {
     termsTotal: 12,
     terms: [
-      { n: 1,  courses: ["ECS 36A", "MAT 21A", "PHY 7A"] },
-      { n: 2,  courses: ["ECS 36B", "MAT 21B", "ECS 20"] },
+      { n: 1,  courses: ["ECS 36A", "MAT 21A"] },
+      { n: 2,  courses: ["ECS 36B", "MAT 21B", "PHY 7A", "ECS 20"] },
       { n: 3,  courses: ["ECS 36C", "MAT 21C", "PHY 7B"] },
       { n: 4,  courses: ["ECS 122A", "MAT 22A", "ECS 140A"] },
       { n: 5,  courses: ["ECS 120", "ECS 150", "ECS 132"] },
       { n: 6,  courses: ["ECS 154A", "UWP 104A", "ECS 160"] },
       { n: 7,  courses: ["ECS 165A", "ECS 152A", "SOC 1"] },
-      { n: 8,  courses: ["ECS 170", "PHI 12", "ELEC1"] },
+      { n: 8,  courses: ["ECS 170", "ECS 36A", "PHI 12", "ELEC1"] },
       { n: 9,  courses: ["ECS 171", "ECS 193A", "ELEC2"] },
       { n: 10, courses: ["ECS 193B", "ELEC3", "ELEC4"] },
       { n: 11, courses: ["ELEC5", "ELEC6", "ELEC7"] },
@@ -982,7 +982,7 @@ const UCD_QUARTER_PLANS = {
   biology: {
     termsTotal: 12,
     terms: [
-      { n: 1,  courses: ["BIS 2A", "CHE 2A", "MAT 16A"] },
+      { n: 1,  courses: ["BIS 2A", "CHE 2A", "MAT 16A", "ECS 36A"] },
       { n: 2,  courses: ["BIS 2B", "CHE 2B", "MAT 16B"] },
       { n: 3,  courses: ["BIS 2C", "CHE 2C", "STA 100"] },
       { n: 4,  courses: ["CHE 118A", "BIS 101", "UWP 101"] },
@@ -1035,16 +1035,16 @@ const UCD_QUARTER_PLANS = {
   mechanical_eng: {
     termsTotal: 12,
     terms: [
-      { n: 1,  courses: ["MAT 21A", "PHY 7A", "ENG 4"] },
-      { n: 2,  courses: ["MAT 21B", "PHY 7B", "ENG 6"] },
-      { n: 3,  courses: ["MAT 21C", "PHY 7C", "ENG 35"] },
-      { n: 4,  courses: ["MAT 21D", "ENG 102", "ENG 104"] },
-      { n: 5,  courses: ["MAT 22B", "ENG 103", "ENG 105"] },
-      { n: 6,  courses: ["EME 106", "EME 150A", "UWP 104A"] },
-      { n: 7,  courses: ["EME 165", "EME 172", "ECN 1A"] },
-      { n: 8,  courses: ["EME 185A", "ELEC1", "ELEC2"] },
-      { n: 9,  courses: ["EME 185B", "ELEC3", "SOC 1"] },
-      { n: 10, courses: ["GEN-ELEC"] },
+      { n: 1,  courses: ["MAT 21A", "ENG 4"] },
+      { n: 2,  courses: ["MAT 21B", "PHY 7A", "ENG 6"] },
+      { n: 3,  courses: ["MAT 21C", "PHY 7B"] },
+      { n: 4,  courses: ["MAT 21D", "PHY 7C", "ENG 35"] },
+      { n: 5,  courses: ["MAT 22B", "ENG 102", "ENG 104", "ENG 105"] },
+      { n: 6,  courses: ["ENG 103", "EME 150A", "UWP 104A"] },
+      { n: 7,  courses: ["EME 106", "EME 165", "EME 172"] },
+      { n: 8,  courses: ["ECN 1A", "EME 185A", "ELEC1"] },
+      { n: 9,  courses: ["EME 185B", "ELEC2", "ELEC3"] },
+      { n: 10, courses: ["SOC 1", "GEN-ELEC"] },
     ]
   },
 };
@@ -1327,6 +1327,7 @@ UNIVERSITY_MAJORS.uc_berkeley = {
           { code: "PHYSICS 7A", name: "Physics for Scientists & Engineers", credits: 4, prereqs: ["MATH 1A"] },
           { code: "PHYSICS 7B", name: "Physics for Scientists & Engineers", credits: 4, prereqs: ["PHYSICS 7A", "MATH 1B"] },
           { code: "E 7",        name: "Intro to Computer Programming for Scientists & Engineers", credits: 4, prereqs: [] },
+          { code: "CHEM 1A",    name: "General Chemistry", credits: 3, prereqs: [] },
           { code: "E 26",       name: "Engineering Thermodynamics", credits: 4, prereqs: ["MATH 53", "PHYSICS 7B"] },
           { code: "ME 104",     name: "Engineering Mechanics II — Dynamics", credits: 3, prereqs: ["MATH 54", "PHYSICS 7A"] },
           { code: "CE 130",     name: "Mechanics of Materials", credits: 3, prereqs: ["PHYSICS 7A", "MATH 54"] },
@@ -1688,13 +1689,13 @@ const UCB_SEMESTER_PLANS = {
     termsTotal: 8,
     terms: [
       { n: 1, courses: ["CS 61A", "MATH 1A", "EECS 16A", "RHETOR 1A"] },
-      { n: 2, courses: ["CS 61B", "MATH 1B", "EECS 16B", "PHYSICS 7A"] },
-      { n: 3, courses: ["CS 70", "MATH 53", "PHYSICS 7B", "RHETOR 1B"] },
-      { n: 4, courses: ["CS 61C", "MATH 54", "CS 162", "ETHSTD 1"] },
-      { n: 5, courses: ["CS 170", "CS 186", "ELEC1"] },
-      { n: 6, courses: ["CS 188", "ELEC2", "ELEC3"] },
-      { n: 7, courses: ["CS 189", "ELEC4", "ELEC5"] },
-      { n: 8, courses: ["ELEC6", "GEN-ELEC"] },
+      { n: 2, courses: ["CS 61B", "MATH 1B", "PHYSICS 7A", "RHETOR 1B"] },
+      { n: 3, courses: ["CS 70", "MATH 53", "EECS 16B", "PHYSICS 7B"] },
+      { n: 4, courses: ["CS 61C", "MATH 54", "ETHSTD 1"] },
+      { n: 5, courses: ["CS 162", "CS 170", "ELEC1"] },
+      { n: 6, courses: ["CS 186", "CS 188", "ELEC2"] },
+      { n: 7, courses: ["CS 189", "ELEC3", "ELEC4"] },
+      { n: 8, courses: ["ELEC5", "ELEC6", "GEN-ELEC"] },
     ]
   },
   biology: {
@@ -1747,12 +1748,12 @@ const UCB_SEMESTER_PLANS = {
   mechanical_eng: {
     termsTotal: 8,
     terms: [
-      { n: 1, courses: ["MATH 1A", "PHYSICS 7A", "E 7", "RHETOR 1A"] },
-      { n: 2, courses: ["MATH 1B", "PHYSICS 7B", "CE 130", "RHETOR 1B"] },
-      { n: 3, courses: ["MATH 53", "MATH 54", "ME 104"] },
-      { n: 4, courses: ["E 26", "ME 106", "ECON 1"] },
-      { n: 5, courses: ["ME 109", "ME 128", "ME 170"] },
-      { n: 6, courses: ["ELEC1", "ELEC2"] },
+      { n: 1, courses: ["MATH 1A", "CHEM 1A", "E 7", "RHETOR 1A"] },
+      { n: 2, courses: ["MATH 1B", "PHYSICS 7A", "RHETOR 1B"] },
+      { n: 3, courses: ["MATH 53", "MATH 54", "PHYSICS 7B"] },
+      { n: 4, courses: ["E 26", "CE 130", "ME 104", "ECON 1"] },
+      { n: 5, courses: ["ME 106", "ME 128"] },
+      { n: 6, courses: ["ME 109", "ME 170", "ELEC1"] },
       { n: 7, courses: ["ME 190", "ELEC3"] },
       { n: 8, courses: ["GEN-ELEC"] },
     ]
@@ -1833,9 +1834,9 @@ const UCLA_QUARTER_PLANS = {
   mechanical_eng: {
     termsTotal: 12,
     terms: [
-      { n: 1,  courses: ["MATH 31A", "PHYSICS 1A", "ENGL 3"] },
-      { n: 2,  courses: ["MATH 31B", "PHYSICS 1B", "MECH&AE 82"] },
-      { n: 3,  courses: ["MATH 32A", "MATH 33A", "CHEM 20A"] },
+      { n: 1,  courses: ["MATH 31A", "ENGL 3"] },
+      { n: 2,  courses: ["MATH 31B", "PHYSICS 1A", "MECH&AE 82"] },
+      { n: 3,  courses: ["MATH 32A", "MATH 33A", "PHYSICS 1B", "CHEM 20A"] },
       { n: 4,  courses: ["MATH 32B", "MATH 33B", "MECH&AE 101"] },
       { n: 5,  courses: ["MECH&AE 102", "MECH&AE 103", "ENGR 183EW"] },
       { n: 6,  courses: ["MECH&AE 105A", "MECH&AE 157A", "ECON 1"] },
@@ -1846,3 +1847,787 @@ const UCLA_QUARTER_PLANS = {
   },
 };
 
+
+// ─────────────────────────────────────────────────────────────
+// UC SAN DIEGO  (quarter school — CSE, BILD/BICD/BIBC, PSYC, MGT, FMPH, MAE)
+// ─────────────────────────────────────────────────────────────
+UNIVERSITY_MAJORS.ucsd = {
+  cs: {
+    name: "Computer Science",
+    dept: "Jacobs School of Engineering",
+    icon: "💻",
+    totalCredits: 180,
+    minGPA: 2.0,
+    categories: {
+      core: {
+        label: "Core Required Courses",
+        courses: [
+          { code: "CSE 8A",   name: "Introduction to Programming I — Python", credits: 4, prereqs: [] },
+          { code: "CSE 8B",   name: "Introduction to Programming II — Java", credits: 4, prereqs: ["CSE 8A"] },
+          { code: "CSE 12",   name: "Basic Data Structures & Object-Oriented Design", credits: 4, prereqs: ["CSE 8B"] },
+          { code: "CSE 15L",  name: "Software Tools & Techniques Laboratory", credits: 2, prereqs: ["CSE 8B"] },
+          { code: "CSE 20",   name: "Discrete Mathematics", credits: 4, prereqs: [] },
+          { code: "CSE 21",   name: "Mathematics for Algorithms & Systems", credits: 4, prereqs: ["CSE 20"] },
+          { code: "CSE 30",   name: "Computer Organization & Systems Programming", credits: 4, prereqs: ["CSE 8B"] },
+          { code: "MATH 18",  name: "Linear Algebra", credits: 4, prereqs: [] },
+          { code: "MATH 20A", name: "Calculus for Science & Engineering", credits: 4, prereqs: [] },
+          { code: "MATH 20B", name: "Calculus for Science & Engineering", credits: 4, prereqs: ["MATH 20A"] },
+          { code: "MATH 20C", name: "Calculus & Analytic Geometry", credits: 4, prereqs: ["MATH 20B"] },
+          { code: "PHYS 2A",  name: "Physics — Mechanics", credits: 4, prereqs: ["MATH 20A"] },
+          { code: "PHYS 2B",  name: "Physics — Electricity & Magnetism", credits: 4, prereqs: ["PHYS 2A", "MATH 20B"] },
+          { code: "CSE 100",  name: "Advanced Data Structures", credits: 4, prereqs: ["CSE 12", "CSE 21"] },
+          { code: "CSE 101",  name: "Design & Analysis of Algorithms", credits: 4, prereqs: ["CSE 100", "CSE 21"] },
+          { code: "CSE 105",  name: "Theory of Computability", credits: 4, prereqs: ["CSE 21"] },
+          { code: "CSE 110",  name: "Software Engineering", credits: 4, prereqs: ["CSE 100"] },
+          { code: "CSE 120",  name: "Principles of Computer Operating Systems", credits: 4, prereqs: ["CSE 30", "CSE 100"] },
+        ]
+      },
+      electives: {
+        label: "Upper-Division Technical Electives (Choose 4)",
+        required: 4,
+        courses: [
+          { code: "CSE 132A",  name: "Database System Principles", credits: 4, prereqs: ["CSE 100"] },
+          { code: "CSE 140",   name: "Components & Design Techniques for Digital Systems", credits: 4, prereqs: ["CSE 30", "CSE 20"] },
+          { code: "CSE 141",   name: "Introduction to Computer Architecture", credits: 4, prereqs: ["CSE 140", "CSE 30"] },
+          { code: "CSE 150A",  name: "Introduction to Artificial Intelligence", credits: 4, prereqs: ["CSE 100", "CSE 21"] },
+          { code: "CSE 151A",  name: "Introduction to Machine Learning", credits: 4, prereqs: ["CSE 150A", "MATH 18"] },
+          { code: "CSE 158",   name: "Recommender Systems & Web Mining", credits: 4, prereqs: ["CSE 150A"] },
+          { code: "CSE 160",   name: "Introduction to Parallel Computation", credits: 4, prereqs: ["CSE 100"] },
+          { code: "CSE 167",   name: "Computer Graphics", credits: 4, prereqs: ["CSE 100", "MATH 18"] },
+          { code: "CSE 191",   name: "Senior Capstone Project I", credits: 4, prereqs: ["CSE 110", "CSE 101"] },
+          { code: "CSE 192",   name: "Senior Capstone Project II", credits: 4, prereqs: ["CSE 191"] },
+        ]
+      },
+      general: {
+        label: "General Education",
+        courses: [
+          { code: "DOC 1",    name: "Dimensions of Culture: Diversity", credits: 4, prereqs: [] },
+          { code: "DOC 2",    name: "Dimensions of Culture: Justice", credits: 4, prereqs: ["DOC 1"] },
+          { code: "MATH 183", name: "Statistical Methods", credits: 4, prereqs: ["MATH 20C"] },
+          { code: "GEN-ELEC", name: "Free Elective", credits: 6, prereqs: [], note: "6 units" },
+        ]
+      }
+    }
+  },
+  biology: {
+    name: "Molecular Biology",
+    dept: "Biological Sciences",
+    icon: "🧬",
+    totalCredits: 180,
+    minGPA: 2.0,
+    categories: {
+      core: {
+        label: "Core Required Courses",
+        courses: [
+          { code: "BILD 1",    name: "The Cell", credits: 4, prereqs: [] },
+          { code: "BILD 2",    name: "Multicellular Life", credits: 4, prereqs: ["BILD 1"] },
+          { code: "BILD 3",    name: "Organismic & Evolutionary Biology", credits: 4, prereqs: ["BILD 1"] },
+          { code: "CHEM 6A",   name: "General Chemistry", credits: 4, prereqs: [] },
+          { code: "CHEM 6B",   name: "General Chemistry", credits: 4, prereqs: ["CHEM 6A"] },
+          { code: "CHEM 6C",   name: "General Chemistry", credits: 4, prereqs: ["CHEM 6B"] },
+          { code: "CHEM 140A", name: "Organic Chemistry I", credits: 4, prereqs: ["CHEM 6C"] },
+          { code: "CHEM 140B", name: "Organic Chemistry II", credits: 4, prereqs: ["CHEM 140A"] },
+          { code: "MATH 10A",  name: "Calculus for Life Sciences", credits: 4, prereqs: [] },
+          { code: "MATH 10B",  name: "Calculus for Life Sciences", credits: 4, prereqs: ["MATH 10A"] },
+          { code: "PHYS 1A",   name: "Physics for Life Sciences — Mechanics", credits: 3, prereqs: ["MATH 10A"] },
+          { code: "PHYS 1B",   name: "Physics for Life Sciences — E&M", credits: 3, prereqs: ["PHYS 1A"] },
+          { code: "BICD 100",  name: "Genetics", credits: 4, prereqs: ["BILD 1", "CHEM 6C"] },
+          { code: "BICD 110",  name: "Cell Biology", credits: 4, prereqs: ["BICD 100"] },
+          { code: "BIBC 100",  name: "Structural Biochemistry", credits: 4, prereqs: ["CHEM 140A", "BILD 1"] },
+          { code: "BIBC 102",  name: "Metabolic Biochemistry", credits: 4, prereqs: ["BIBC 100"] },
+          { code: "BIMM 100",  name: "Molecular Biology", credits: 4, prereqs: ["BICD 100", "BIBC 100"] },
+          { code: "BIMM 110",  name: "Microbiology", credits: 4, prereqs: ["BILD 1", "CHEM 6C"] },
+        ]
+      },
+      electives: {
+        label: "Upper-Division Biology Electives (Choose 4)",
+        required: 4,
+        courses: [
+          { code: "BICD 134",  name: "Cell Biology of Development", credits: 4, prereqs: ["BICD 110"] },
+          { code: "BICD 140",  name: "Immunology", credits: 4, prereqs: ["BICD 100"] },
+          { code: "BIMM 101",  name: "Recombinant DNA Techniques", credits: 4, prereqs: ["BIMM 100"] },
+          { code: "BIMM 121",  name: "Genetic Systems", credits: 4, prereqs: ["BIMM 100"] },
+          { code: "BIEB 100",  name: "Ecology", credits: 4, prereqs: ["BILD 3"] },
+          { code: "BIEB 123",  name: "Population Genetics", credits: 4, prereqs: ["BICD 100", "MATH 10A"] },
+          { code: "BICD 150",  name: "Human Genetics", credits: 4, prereqs: ["BICD 100"] },
+          { code: "BIMM 185",  name: "Virology", credits: 4, prereqs: ["BIMM 100", "BIMM 110"] },
+        ]
+      },
+      general: {
+        label: "General Education",
+        courses: [
+          { code: "DOC 1",    name: "Dimensions of Culture: Diversity", credits: 4, prereqs: [] },
+          { code: "MATH 11",  name: "Introduction to Statistics", credits: 5, prereqs: [] },
+          { code: "GEN-ELEC", name: "Free Elective", credits: 6, prereqs: [], note: "6 units" },
+        ]
+      }
+    }
+  },
+  psychology: {
+    name: "Psychology",
+    dept: "Social Sciences",
+    icon: "🧠",
+    totalCredits: 180,
+    minGPA: 2.0,
+    categories: {
+      core: {
+        label: "Core Required Courses",
+        courses: [
+          { code: "PSYC 1",    name: "Psychology", credits: 3, prereqs: [] },
+          { code: "PSYC 60",   name: "Introduction to Statistics", credits: 4, prereqs: [] },
+          { code: "PSYC 101",  name: "Human Development", credits: 3, prereqs: ["PSYC 1"] },
+          { code: "PSYC 102",  name: "Social Psychology", credits: 3, prereqs: ["PSYC 1"] },
+          { code: "PSYC 104",  name: "Behavioral Neuroscience", credits: 3, prereqs: ["PSYC 1"] },
+          { code: "PSYC 106",  name: "Cognitive Psychology", credits: 3, prereqs: ["PSYC 1"] },
+          { code: "PSYC 108",  name: "History & Systems of Psychology", credits: 3, prereqs: ["PSYC 1"] },
+          { code: "PSYC 112",  name: "Psychopathology", credits: 3, prereqs: ["PSYC 1"] },
+          { code: "PSYC 120",  name: "Research Methods in Psychology", credits: 4, prereqs: ["PSYC 1", "PSYC 60"] },
+          { code: "PSYC 140",  name: "Personality", credits: 3, prereqs: ["PSYC 1"] },
+          { code: "PSYC 116",  name: "Developmental Psychopathology", credits: 3, prereqs: ["PSYC 101", "PSYC 112"] },
+        ]
+      },
+      electives: {
+        label: "Psychology Electives (Choose 4)",
+        required: 4,
+        courses: [
+          { code: "PSYC 121",  name: "Experimental Projects in Psychology", credits: 4, prereqs: ["PSYC 120"] },
+          { code: "PSYC 131",  name: "Language & Communication", credits: 3, prereqs: ["PSYC 106"] },
+          { code: "PSYC 134",  name: "Perception", credits: 3, prereqs: ["PSYC 106"] },
+          { code: "PSYC 152",  name: "Drug Abuse & Its Prevention", credits: 3, prereqs: ["PSYC 1"] },
+          { code: "PSYC 155",  name: "Neuropsychology", credits: 3, prereqs: ["PSYC 104"] },
+          { code: "PSYC 158",  name: "Cognitive Neuroscience", credits: 3, prereqs: ["PSYC 104", "PSYC 106"] },
+          { code: "PSYC 166",  name: "Clinical Psychology", credits: 3, prereqs: ["PSYC 112"] },
+          { code: "PSYC 180",  name: "Cross-Cultural Psychology", credits: 3, prereqs: ["PSYC 102"] },
+        ]
+      },
+      general: {
+        label: "General Education",
+        courses: [
+          { code: "DOC 1",    name: "Dimensions of Culture: Diversity", credits: 4, prereqs: [] },
+          { code: "DOC 2",    name: "Dimensions of Culture: Justice", credits: 4, prereqs: ["DOC 1"] },
+          { code: "BILD 1",   name: "The Cell (Natural Science requirement)", credits: 4, prereqs: [] },
+          { code: "GEN-ELEC", name: "Free Elective", credits: 6, prereqs: [], note: "6 units" },
+        ]
+      }
+    }
+  },
+  business: {
+    name: "Management Science",
+    dept: "Rady School of Management",
+    icon: "📊",
+    totalCredits: 180,
+    minGPA: 2.0,
+    categories: {
+      core: {
+        label: "Core Required Courses",
+        courses: [
+          { code: "ECON 1",    name: "Principles of Microeconomics", credits: 4, prereqs: [] },
+          { code: "ECON 2",    name: "Principles of Macroeconomics", credits: 4, prereqs: ["ECON 1"] },
+          { code: "MATH 20A",  name: "Calculus for Science & Engineering", credits: 4, prereqs: [] },
+          { code: "MATH 20B",  name: "Calculus for Science & Engineering", credits: 4, prereqs: ["MATH 20A"] },
+          { code: "MATH 18",   name: "Linear Algebra", credits: 4, prereqs: [] },
+          { code: "MATH 183",  name: "Statistical Methods", credits: 4, prereqs: ["MATH 20B"] },
+          { code: "MGTA 1",    name: "Introduction to Business", credits: 4, prereqs: [] },
+          { code: "MGTA 2",    name: "Market & Consumer", credits: 4, prereqs: ["ECON 1"] },
+          { code: "MGT 3",     name: "Introduction to Financial Accounting", credits: 4, prereqs: [] },
+          { code: "ECON 100A", name: "Intermediate Microeconomics A", credits: 4, prereqs: ["ECON 1", "MATH 20B"] },
+          { code: "ECON 100B", name: "Intermediate Microeconomics B", credits: 4, prereqs: ["ECON 100A"] },
+          { code: "ECON 110A", name: "Macroeconomics", credits: 4, prereqs: ["ECON 2", "MATH 20B"] },
+          { code: "MGT 181",   name: "Enterprise Finance", credits: 4, prereqs: ["MGT 3", "ECON 100A"] },
+          { code: "MGT 103",   name: "Product Marketing", credits: 4, prereqs: ["MGTA 2", "ECON 100A"] },
+          { code: "MGT 187",   name: "Business Process Redesign", credits: 4, prereqs: ["MGT 181"] },
+        ]
+      },
+      electives: {
+        label: "Management Electives (Choose 4)",
+        required: 4,
+        courses: [
+          { code: "MGT 119",   name: "Global Entrepreneurship", credits: 4, prereqs: ["ECON 1"] },
+          { code: "MGT 121",   name: "Real Estate Finance", credits: 4, prereqs: ["MGT 3"] },
+          { code: "MGT 123",   name: "Negotiation & Conflict Management", credits: 4, prereqs: ["MGTA 2"] },
+          { code: "MGT 131",   name: "Behavioral Decision Making", credits: 4, prereqs: ["MGTA 2", "MATH 183"] },
+          { code: "MGT 153",   name: "Operations Management", credits: 4, prereqs: ["MATH 183"] },
+          { code: "MGT 166",   name: "Business Ethics & Corporate Governance", credits: 4, prereqs: ["MGTA 1"] },
+          { code: "MGT 172",   name: "Business Analytics", credits: 4, prereqs: ["MATH 183"] },
+          { code: "ECON 109",  name: "Game Theory", credits: 4, prereqs: ["ECON 100A"] },
+        ]
+      },
+      general: {
+        label: "General Education",
+        courses: [
+          { code: "DOC 1",    name: "Dimensions of Culture: Diversity", credits: 4, prereqs: [] },
+          { code: "DOC 2",    name: "Dimensions of Culture: Justice", credits: 4, prereqs: ["DOC 1"] },
+          { code: "GEN-ELEC", name: "Free Elective", credits: 6, prereqs: [], note: "6 units" },
+        ]
+      }
+    }
+  },
+  nursing: {
+    name: "Public Health",
+    dept: "Herbert Wertheim School of Public Health",
+    icon: "🏥",
+    totalCredits: 180,
+    minGPA: 2.0,
+    categories: {
+      core: {
+        label: "Public Health Core Courses",
+        courses: [
+          { code: "BILD 1",    name: "The Cell", credits: 4, prereqs: [] },
+          { code: "BILD 2",    name: "Multicellular Life", credits: 4, prereqs: ["BILD 1"] },
+          { code: "BILD 3",    name: "Organismic & Evolutionary Biology", credits: 4, prereqs: ["BILD 1"] },
+          { code: "CHEM 6A",   name: "General Chemistry", credits: 4, prereqs: [] },
+          { code: "CHEM 6B",   name: "General Chemistry", credits: 4, prereqs: ["CHEM 6A"] },
+          { code: "PSYC 1",    name: "Psychology", credits: 3, prereqs: [] },
+          { code: "SOCI 1",    name: "Introduction to Sociology", credits: 4, prereqs: [] },
+          { code: "MATH 11",   name: "Introduction to Statistics", credits: 5, prereqs: [] },
+          { code: "FMPH 40",   name: "Introduction to Public Health", credits: 4, prereqs: [] },
+          { code: "FMPH 101",  name: "Epidemiology", credits: 4, prereqs: ["FMPH 40", "MATH 11"] },
+          { code: "FMPH 102",  name: "Biostatistics", credits: 4, prereqs: ["MATH 11"] },
+          { code: "FMPH 110",  name: "Health Behavior & Health Promotion", credits: 4, prereqs: ["FMPH 40"] },
+          { code: "FMPH 120",  name: "Health Services & Policy", credits: 4, prereqs: ["FMPH 40"] },
+          { code: "FMPH 196",  name: "Senior Research Project in Public Health", credits: 4, prereqs: ["FMPH 101", "FMPH 110"] },
+        ]
+      },
+      electives: {
+        label: "Public Health Electives (Choose 3)",
+        required: 3,
+        courses: [
+          { code: "FMPH 130",  name: "Global Health", credits: 4, prereqs: ["FMPH 40"] },
+          { code: "FMPH 140",  name: "Environmental Health Sciences", credits: 4, prereqs: ["FMPH 101"] },
+          { code: "FMPH 150",  name: "Health Disparities", credits: 4, prereqs: ["FMPH 101"] },
+          { code: "FMPH 160",  name: "Mental Health Services", credits: 4, prereqs: ["FMPH 110"] },
+          { code: "FMPH 180",  name: "Community Health Education", credits: 4, prereqs: ["FMPH 110"] },
+        ]
+      },
+      general: {
+        label: "General Education",
+        courses: [
+          { code: "DOC 1",    name: "Dimensions of Culture: Diversity", credits: 4, prereqs: [] },
+          { code: "DOC 2",    name: "Dimensions of Culture: Justice", credits: 4, prereqs: ["DOC 1"] },
+          { code: "GEN-ELEC", name: "Free Elective", credits: 6, prereqs: [], note: "6 units" },
+        ]
+      }
+    }
+  },
+  mechanical_eng: {
+    name: "Mechanical Engineering",
+    dept: "Jacobs School of Engineering",
+    icon: "⚙️",
+    totalCredits: 180,
+    minGPA: 2.0,
+    categories: {
+      core: {
+        label: "Engineering Core Courses",
+        courses: [
+          { code: "MAE 8",     name: "MATLAB Programming for Engineering Analysis", credits: 4, prereqs: [] },
+          { code: "MATH 20A",  name: "Calculus for Science & Engineering", credits: 4, prereqs: [] },
+          { code: "MATH 20B",  name: "Calculus for Science & Engineering", credits: 4, prereqs: ["MATH 20A"] },
+          { code: "MATH 20C",  name: "Calculus & Analytic Geometry", credits: 4, prereqs: ["MATH 20B"] },
+          { code: "MATH 20D",  name: "Introduction to Differential Equations", credits: 4, prereqs: ["MATH 20C"] },
+          { code: "MATH 18",   name: "Linear Algebra", credits: 4, prereqs: [] },
+          { code: "PHYS 2A",   name: "Physics — Mechanics", credits: 4, prereqs: ["MATH 20A"] },
+          { code: "PHYS 2B",   name: "Physics — Electricity & Magnetism", credits: 4, prereqs: ["PHYS 2A", "MATH 20B"] },
+          { code: "PHYS 2C",   name: "Physics — Waves, Optics & Modern Physics", credits: 4, prereqs: ["PHYS 2B", "MATH 20C"] },
+          { code: "CHEM 6A",   name: "General Chemistry", credits: 4, prereqs: [] },
+          { code: "MAE 30A",   name: "Statics & Introduction to Dynamics", credits: 4, prereqs: ["MATH 20B", "PHYS 2A"] },
+          { code: "MAE 30B",   name: "Dynamics & Vibrations", credits: 4, prereqs: ["MAE 30A", "MATH 20D"] },
+          { code: "MAE 101A",  name: "Introductory Fluid Mechanics", credits: 4, prereqs: ["MAE 30A", "MATH 20D"] },
+          { code: "MAE 101C",  name: "Heat Transfer", credits: 4, prereqs: ["MAE 101A"] },
+          { code: "MAE 110A",  name: "Thermosciences — Thermodynamics", credits: 4, prereqs: ["PHYS 2B", "MATH 20D"] },
+          { code: "MAE 143B",  name: "Linear Control", credits: 4, prereqs: ["MATH 20D", "MAE 30B"] },
+          { code: "MAE 170",   name: "Experimental Techniques", credits: 3, prereqs: ["MAE 101A", "MAE 110A"] },
+          { code: "MAE 197",   name: "Engineering Design — Senior Capstone", credits: 4, prereqs: ["MAE 101A", "MAE 143B"] },
+        ]
+      },
+      electives: {
+        label: "Technical Electives (Choose 3)",
+        required: 3,
+        courses: [
+          { code: "MAE 107",   name: "Computational Methods in Engineering", credits: 4, prereqs: ["MATH 20D", "MAE 8"] },
+          { code: "MAE 131A",  name: "Solid Mechanics", credits: 4, prereqs: ["MAE 30A"] },
+          { code: "MAE 143A",  name: "Signals & Systems", credits: 4, prereqs: ["MATH 20D"] },
+          { code: "MAE 150",   name: "Product Design", credits: 4, prereqs: ["MAE 30B"] },
+          { code: "MAE 160",   name: "Mechanical Behavior of Materials", credits: 4, prereqs: ["MAE 30A"] },
+          { code: "MAE 181A",  name: "Robotics", credits: 4, prereqs: ["MAE 143B"] },
+        ]
+      },
+      general: {
+        label: "General Education",
+        courses: [
+          { code: "DOC 1",    name: "Dimensions of Culture: Diversity", credits: 4, prereqs: [] },
+          { code: "DOC 2",    name: "Dimensions of Culture: Justice", credits: 4, prereqs: ["DOC 1"] },
+          { code: "GEN-ELEC", name: "Free Elective", credits: 6, prereqs: [], note: "6 units" },
+        ]
+      }
+    }
+  },
+};
+
+// ─────────────────────────────────────────────────────────────
+// UC MERCED  (semester school — CSE, BIO, PSYC, BUS, PH, ME)
+// ─────────────────────────────────────────────────────────────
+UNIVERSITY_MAJORS.uc_merced = {
+  cs: {
+    name: "Computer Science & Engineering",
+    dept: "School of Engineering",
+    icon: "💻",
+    totalCredits: 120,
+    minGPA: 2.0,
+    categories: {
+      core: {
+        label: "Core Required Courses",
+        courses: [
+          { code: "CSE 015",  name: "Discrete Mathematics", credits: 3, prereqs: [] },
+          { code: "CSE 022",  name: "Introduction to Programming & Computational Thinking", credits: 4, prereqs: [] },
+          { code: "CSE 030",  name: "Computer Organization & Assembly Language", credits: 3, prereqs: ["CSE 022"] },
+          { code: "MATH 011", name: "Calculus I", credits: 4, prereqs: [] },
+          { code: "MATH 012", name: "Calculus II", credits: 4, prereqs: ["MATH 011"] },
+          { code: "MATH 013", name: "Vector Calculus", credits: 4, prereqs: ["MATH 012"] },
+          { code: "MATH 024", name: "Linear Algebra & Differential Equations", credits: 4, prereqs: ["MATH 012"] },
+          { code: "PHYS 008", name: "Physics for Scientists & Engineers I", credits: 4, prereqs: ["MATH 011"] },
+          { code: "PHYS 009", name: "Physics for Scientists & Engineers II", credits: 4, prereqs: ["PHYS 008", "MATH 012"] },
+          { code: "CSE 100",  name: "Introduction to Data Structures", credits: 4, prereqs: ["CSE 022", "CSE 015"] },
+          { code: "CSE 101",  name: "Algorithm Design & Analysis", credits: 4, prereqs: ["CSE 100", "CSE 015"] },
+          { code: "CSE 105",  name: "Computer Architecture", credits: 4, prereqs: ["CSE 030"] },
+          { code: "CSE 106",  name: "Introduction to Operating Systems", credits: 4, prereqs: ["CSE 100", "CSE 030"] },
+          { code: "CSE 120",  name: "Introduction to Artificial Intelligence", credits: 4, prereqs: ["CSE 100", "CSE 015"] },
+          { code: "CSE 130",  name: "Software Engineering", credits: 4, prereqs: ["CSE 100"] },
+          { code: "CSE 190",  name: "Senior Capstone Project", credits: 4, prereqs: ["CSE 101", "CSE 130"] },
+        ]
+      },
+      electives: {
+        label: "Upper-Division Electives (Choose 3)",
+        required: 3,
+        courses: [
+          { code: "CSE 111",  name: "Database Systems", credits: 4, prereqs: ["CSE 100"] },
+          { code: "CSE 131",  name: "Computer Security", credits: 4, prereqs: ["CSE 106"] },
+          { code: "CSE 140",  name: "Machine Learning", credits: 4, prereqs: ["CSE 120", "MATH 024"] },
+          { code: "CSE 150",  name: "Computer Networking", credits: 4, prereqs: ["CSE 106"] },
+          { code: "CSE 160",  name: "Computer Graphics", credits: 4, prereqs: ["CSE 100", "MATH 024"] },
+          { code: "CSE 165",  name: "Introduction to Data Science", credits: 4, prereqs: ["CSE 100", "MATH 024"] },
+          { code: "CSE 170",  name: "Human-Computer Interaction", credits: 4, prereqs: ["CSE 100"] },
+        ]
+      },
+      general: {
+        label: "General Education",
+        courses: [
+          { code: "WRI 001",  name: "Academic Writing I", credits: 3, prereqs: [] },
+          { code: "WRI 010",  name: "Academic Writing II", credits: 3, prereqs: ["WRI 001"] },
+          { code: "GEN-ELEC", name: "Free Elective", credits: 6, prereqs: [], note: "6 credits" },
+        ]
+      }
+    }
+  },
+  biology: {
+    name: "Molecular & Cell Biology",
+    dept: "School of Natural Sciences",
+    icon: "🧬",
+    totalCredits: 120,
+    minGPA: 2.0,
+    categories: {
+      core: {
+        label: "Core Required Courses",
+        courses: [
+          { code: "BIO 001",  name: "Introductory Cell Biology", credits: 4, prereqs: [] },
+          { code: "BIO 002",  name: "Introductory Molecular Biology & Genetics", credits: 4, prereqs: ["BIO 001"] },
+          { code: "BIO 003",  name: "Introductory Ecology & Evolution", credits: 4, prereqs: ["BIO 001"] },
+          { code: "CHEM 001", name: "General Chemistry I", credits: 4, prereqs: [] },
+          { code: "CHEM 002", name: "General Chemistry II", credits: 4, prereqs: ["CHEM 001"] },
+          { code: "CHEM 010", name: "Organic Chemistry I", credits: 4, prereqs: ["CHEM 002"] },
+          { code: "CHEM 011", name: "Organic Chemistry II", credits: 4, prereqs: ["CHEM 010"] },
+          { code: "MATH 011", name: "Calculus I", credits: 4, prereqs: [] },
+          { code: "MATH 012", name: "Calculus II", credits: 4, prereqs: ["MATH 011"] },
+          { code: "PHYS 008", name: "Physics for Scientists & Engineers I", credits: 4, prereqs: ["MATH 011"] },
+          { code: "BIO 100",  name: "Biochemistry", credits: 4, prereqs: ["BIO 002", "CHEM 011"] },
+          { code: "BIO 105",  name: "Molecular Genetics", credits: 4, prereqs: ["BIO 002", "BIO 100"] },
+          { code: "BIO 110",  name: "Cell Biology", credits: 4, prereqs: ["BIO 002", "BIO 100"] },
+          { code: "BIO 120",  name: "Physiology", credits: 4, prereqs: ["BIO 100"] },
+          { code: "BIO 130",  name: "Microbiology", credits: 4, prereqs: ["BIO 100"] },
+          { code: "BIO 190",  name: "Senior Thesis", credits: 4, prereqs: ["BIO 105", "BIO 110"] },
+        ]
+      },
+      electives: {
+        label: "Upper-Division Biology Electives (Choose 4)",
+        required: 4,
+        courses: [
+          { code: "BIO 115",  name: "Developmental Biology", credits: 4, prereqs: ["BIO 105"] },
+          { code: "BIO 140",  name: "Ecology", credits: 4, prereqs: ["BIO 003"] },
+          { code: "BIO 150",  name: "Evolution", credits: 4, prereqs: ["BIO 003"] },
+          { code: "BIO 160",  name: "Neuroscience", credits: 4, prereqs: ["BIO 120"] },
+          { code: "BIO 165",  name: "Immunology", credits: 4, prereqs: ["BIO 105", "BIO 110"] },
+          { code: "BIO 170",  name: "Bioinformatics", credits: 4, prereqs: ["BIO 002", "CSE 022"] },
+          { code: "BIO 180",  name: "Plant Biology", credits: 4, prereqs: ["BIO 003"] },
+        ]
+      },
+      general: {
+        label: "General Education",
+        courses: [
+          { code: "WRI 001",  name: "Academic Writing I", credits: 3, prereqs: [] },
+          { code: "WRI 010",  name: "Academic Writing II", credits: 3, prereqs: ["WRI 001"] },
+          { code: "MATH 018", name: "Introduction to Statistics", credits: 3, prereqs: [] },
+          { code: "GEN-ELEC", name: "Free Elective", credits: 6, prereqs: [], note: "6 credits" },
+        ]
+      }
+    }
+  },
+  psychology: {
+    name: "Psychological Sciences",
+    dept: "School of Social Sciences, Humanities & Arts",
+    icon: "🧠",
+    totalCredits: 120,
+    minGPA: 2.0,
+    categories: {
+      core: {
+        label: "Core Required Courses",
+        courses: [
+          { code: "PSYC 001",  name: "Introduction to Psychology", credits: 3, prereqs: [] },
+          { code: "MATH 018",  name: "Introduction to Statistics", credits: 3, prereqs: [] },
+          { code: "PSYC 010",  name: "Research Methods in Psychology", credits: 3, prereqs: ["PSYC 001"] },
+          { code: "PSYC 012",  name: "Statistical Methods for Psychology", credits: 4, prereqs: ["PSYC 010", "MATH 018"] },
+          { code: "PSYC 100",  name: "Cognitive Psychology", credits: 3, prereqs: ["PSYC 001"] },
+          { code: "PSYC 110",  name: "Social Psychology", credits: 3, prereqs: ["PSYC 001"] },
+          { code: "PSYC 115",  name: "Developmental Psychology", credits: 3, prereqs: ["PSYC 001"] },
+          { code: "PSYC 120",  name: "Abnormal Psychology", credits: 3, prereqs: ["PSYC 001"] },
+          { code: "PSYC 125",  name: "Biological Psychology", credits: 3, prereqs: ["PSYC 001"] },
+          { code: "PSYC 130",  name: "Personality", credits: 3, prereqs: ["PSYC 001"] },
+          { code: "PSYC 180",  name: "History & Systems of Psychology", credits: 3, prereqs: ["PSYC 100"] },
+          { code: "PSYC 195",  name: "Senior Seminar", credits: 4, prereqs: ["PSYC 012", "PSYC 180"] },
+        ]
+      },
+      electives: {
+        label: "Psychology Electives (Choose 4)",
+        required: 4,
+        courses: [
+          { code: "PSYC 140",  name: "Clinical Psychology", credits: 3, prereqs: ["PSYC 120"] },
+          { code: "PSYC 145",  name: "Health Psychology", credits: 3, prereqs: ["PSYC 125"] },
+          { code: "PSYC 150",  name: "Industrial & Organizational Psychology", credits: 3, prereqs: ["PSYC 110"] },
+          { code: "PSYC 155",  name: "Learning & Behavior", credits: 3, prereqs: ["PSYC 100"] },
+          { code: "PSYC 160",  name: "Cross-Cultural Psychology", credits: 3, prereqs: ["PSYC 110"] },
+          { code: "PSYC 185",  name: "Neuropsychology", credits: 3, prereqs: ["PSYC 125"] },
+          { code: "PSYC 190",  name: "Research Practicum", credits: 4, prereqs: ["PSYC 012"] },
+        ]
+      },
+      general: {
+        label: "General Education",
+        courses: [
+          { code: "WRI 001",  name: "Academic Writing I", credits: 3, prereqs: [] },
+          { code: "WRI 010",  name: "Academic Writing II", credits: 3, prereqs: ["WRI 001"] },
+          { code: "BIO 001",  name: "Introductory Cell Biology", credits: 4, prereqs: [] },
+          { code: "GEN-ELEC", name: "Free Elective", credits: 6, prereqs: [], note: "6 credits" },
+        ]
+      }
+    }
+  },
+  business: {
+    name: "Business Management",
+    dept: "Ernest & Julio Gallo Management Program",
+    icon: "📊",
+    totalCredits: 120,
+    minGPA: 2.0,
+    categories: {
+      core: {
+        label: "Core Required Courses",
+        courses: [
+          { code: "BUS 001",   name: "Introduction to Business", credits: 3, prereqs: [] },
+          { code: "BUS 010",   name: "Financial Accounting", credits: 3, prereqs: [] },
+          { code: "BUS 011",   name: "Managerial Accounting", credits: 3, prereqs: ["BUS 010"] },
+          { code: "ECON 001",  name: "Principles of Microeconomics", credits: 3, prereqs: [] },
+          { code: "ECON 002",  name: "Principles of Macroeconomics", credits: 3, prereqs: ["ECON 001"] },
+          { code: "MATH 011",  name: "Calculus I", credits: 4, prereqs: [] },
+          { code: "MATH 018",  name: "Introduction to Statistics", credits: 3, prereqs: [] },
+          { code: "ECON 100",  name: "Intermediate Microeconomics", credits: 3, prereqs: ["ECON 001", "MATH 011"] },
+          { code: "ECON 102",  name: "Econometrics", credits: 3, prereqs: ["ECON 100", "MATH 018"] },
+          { code: "BUS 100",   name: "Organizational Behavior", credits: 3, prereqs: ["BUS 001"] },
+          { code: "BUS 110",   name: "Corporate Finance", credits: 3, prereqs: ["BUS 010", "ECON 100"] },
+          { code: "BUS 120",   name: "Marketing Management", credits: 3, prereqs: ["ECON 001"] },
+          { code: "BUS 130",   name: "Operations Management", credits: 3, prereqs: ["MATH 018"] },
+          { code: "BUS 140",   name: "Business Strategy", credits: 3, prereqs: ["BUS 110", "BUS 120"] },
+          { code: "BUS 195",   name: "Senior Capstone in Business", credits: 4, prereqs: ["BUS 140"] },
+        ]
+      },
+      electives: {
+        label: "Business Electives (Choose 3)",
+        required: 3,
+        courses: [
+          { code: "BUS 150",   name: "Entrepreneurship & Innovation", credits: 3, prereqs: ["BUS 100"] },
+          { code: "BUS 155",   name: "International Business", credits: 3, prereqs: ["ECON 002"] },
+          { code: "BUS 160",   name: "Human Resource Management", credits: 3, prereqs: ["BUS 100"] },
+          { code: "BUS 170",   name: "Business Analytics", credits: 3, prereqs: ["ECON 102"] },
+          { code: "BUS 175",   name: "Supply Chain Management", credits: 3, prereqs: ["BUS 130"] },
+          { code: "ECON 112",  name: "Economic Development", credits: 3, prereqs: ["ECON 100"] },
+        ]
+      },
+      general: {
+        label: "General Education",
+        courses: [
+          { code: "WRI 001",  name: "Academic Writing I", credits: 3, prereqs: [] },
+          { code: "WRI 010",  name: "Academic Writing II", credits: 3, prereqs: ["WRI 001"] },
+          { code: "GEN-ELEC", name: "Free Elective", credits: 6, prereqs: [], note: "6 credits" },
+        ]
+      }
+    }
+  },
+  nursing: {
+    name: "Public Health",
+    dept: "School of Social Sciences, Humanities & Arts",
+    icon: "🏥",
+    totalCredits: 120,
+    minGPA: 2.0,
+    categories: {
+      core: {
+        label: "Public Health Core Courses",
+        courses: [
+          { code: "PH 001",    name: "Introduction to Public Health", credits: 3, prereqs: [] },
+          { code: "BIO 001",   name: "Introductory Cell Biology", credits: 4, prereqs: [] },
+          { code: "CHEM 001",  name: "General Chemistry I", credits: 4, prereqs: [] },
+          { code: "PSYC 001",  name: "Introduction to Psychology", credits: 3, prereqs: [] },
+          { code: "SOC 001",   name: "Introduction to Sociology", credits: 3, prereqs: [] },
+          { code: "MATH 018",  name: "Introduction to Statistics", credits: 3, prereqs: [] },
+          { code: "BIO 120",   name: "Physiology", credits: 4, prereqs: ["BIO 001"] },
+          { code: "PH 100",    name: "Epidemiology", credits: 3, prereqs: ["PH 001", "MATH 018"] },
+          { code: "PH 110",    name: "Health Behavior Theory", credits: 3, prereqs: ["PH 001"] },
+          { code: "PH 120",    name: "Health Policy & Management", credits: 3, prereqs: ["PH 001"] },
+          { code: "PH 130",    name: "Environmental Health", credits: 3, prereqs: ["PH 001", "BIO 001"] },
+          { code: "PH 140",    name: "Community Health", credits: 3, prereqs: ["PH 100"] },
+          { code: "PH 190",    name: "Senior Capstone in Public Health", credits: 4, prereqs: ["PH 100", "PH 120"] },
+        ]
+      },
+      electives: {
+        label: "Public Health Electives (Choose 3)",
+        required: 3,
+        courses: [
+          { code: "PH 150",    name: "Global Health", credits: 3, prereqs: ["PH 001"] },
+          { code: "PH 160",    name: "Mental Health & Society", credits: 3, prereqs: ["PSYC 001"] },
+          { code: "PH 170",    name: "Maternal & Child Health", credits: 3, prereqs: ["PH 100"] },
+          { code: "PH 175",    name: "Health Disparities & Social Justice", credits: 3, prereqs: ["PH 100"] },
+          { code: "PH 180",    name: "Chronic Disease Epidemiology", credits: 3, prereqs: ["PH 100"] },
+        ]
+      },
+      general: {
+        label: "General Education",
+        courses: [
+          { code: "WRI 001",  name: "Academic Writing I", credits: 3, prereqs: [] },
+          { code: "WRI 010",  name: "Academic Writing II", credits: 3, prereqs: ["WRI 001"] },
+          { code: "GEN-ELEC", name: "Free Elective", credits: 6, prereqs: [], note: "6 credits" },
+        ]
+      }
+    }
+  },
+  mechanical_eng: {
+    name: "Mechanical Engineering",
+    dept: "School of Engineering",
+    icon: "⚙️",
+    totalCredits: 120,
+    minGPA: 2.0,
+    categories: {
+      core: {
+        label: "Engineering Core Courses",
+        courses: [
+          { code: "ME 001",    name: "Introduction to Mechanical Engineering", credits: 2, prereqs: [] },
+          { code: "MATH 011",  name: "Calculus I", credits: 4, prereqs: [] },
+          { code: "MATH 012",  name: "Calculus II", credits: 4, prereqs: ["MATH 011"] },
+          { code: "MATH 013",  name: "Vector Calculus", credits: 4, prereqs: ["MATH 012"] },
+          { code: "MATH 024",  name: "Linear Algebra & Differential Equations", credits: 4, prereqs: ["MATH 012"] },
+          { code: "PHYS 008",  name: "Physics for Scientists & Engineers I", credits: 4, prereqs: ["MATH 011"] },
+          { code: "PHYS 009",  name: "Physics for Scientists & Engineers II", credits: 4, prereqs: ["PHYS 008", "MATH 012"] },
+          { code: "CHEM 001",  name: "General Chemistry I", credits: 4, prereqs: [] },
+          { code: "ME 020",    name: "Statics", credits: 3, prereqs: ["PHYS 008", "MATH 012"] },
+          { code: "ME 021",    name: "Dynamics", credits: 3, prereqs: ["ME 020", "MATH 012"] },
+          { code: "ME 022",    name: "Mechanics of Solids", credits: 3, prereqs: ["ME 020"] },
+          { code: "ME 100",    name: "Thermodynamics", credits: 3, prereqs: ["PHYS 008", "MATH 012"] },
+          { code: "ME 105",    name: "Fluid Mechanics", credits: 3, prereqs: ["ME 100", "MATH 024"] },
+          { code: "ME 110",    name: "Heat Transfer", credits: 3, prereqs: ["ME 105"] },
+          { code: "ME 120",    name: "Machine Design", credits: 3, prereqs: ["ME 022"] },
+          { code: "ME 130",    name: "Materials Science", credits: 3, prereqs: ["ME 020", "CHEM 001"] },
+          { code: "ME 140",    name: "Control Systems", credits: 3, prereqs: ["MATH 024", "ME 021"] },
+          { code: "ME 150",    name: "Engineering Design", credits: 4, prereqs: ["ME 120", "ME 140"] },
+          { code: "ME 190",    name: "Senior Capstone Project", credits: 4, prereqs: ["ME 150"] },
+        ]
+      },
+      electives: {
+        label: "Technical Electives (Choose 3)",
+        required: 3,
+        courses: [
+          { code: "ME 160",    name: "Robotics", credits: 3, prereqs: ["ME 140"] },
+          { code: "ME 165",    name: "Energy Systems", credits: 3, prereqs: ["ME 110"] },
+          { code: "ME 170",    name: "Dynamics of Machinery", credits: 3, prereqs: ["ME 021"] },
+          { code: "ME 175",    name: "Finite Element Methods", credits: 3, prereqs: ["ME 022", "MATH 024"] },
+          { code: "ME 180",    name: "Computational Fluid Dynamics", credits: 3, prereqs: ["ME 105", "MATH 024"] },
+          { code: "ME 185",    name: "Nanotechnology & Engineering", credits: 3, prereqs: ["ME 130"] },
+        ]
+      },
+      general: {
+        label: "General Education",
+        courses: [
+          { code: "WRI 001",  name: "Academic Writing I", credits: 3, prereqs: [] },
+          { code: "WRI 010",  name: "Academic Writing II", credits: 3, prereqs: ["WRI 001"] },
+          { code: "GEN-ELEC", name: "Free Elective", credits: 6, prereqs: [], note: "6 credits" },
+        ]
+      }
+    }
+  },
+};
+
+// ─────────────────────────────────────────────────────────────
+// UCSD quarter plans  (10–12 quarters)
+// ─────────────────────────────────────────────────────────────
+const UCSD_QUARTER_PLANS = {
+  cs: {
+    termsTotal: 12,
+    terms: [
+      { n: 1,  courses: ["CSE 8A",  "MATH 20A", "CSE 20",  "DOC 1"] },
+      { n: 2,  courses: ["CSE 8B",  "MATH 20B", "CSE 21",  "DOC 2"] },
+      { n: 3,  courses: ["CSE 12",  "CSE 15L",  "MATH 20C","PHYS 2A"] },
+      { n: 4,  courses: ["CSE 30",  "MATH 18",  "PHYS 2B", "MATH 183"] },
+      { n: 5,  courses: ["CSE 100", "CSE 105"] },
+      { n: 6,  courses: ["CSE 101", "CSE 110",  "CSE 120"] },
+      { n: 7,  courses: ["ELEC1",   "ELEC2"] },
+      { n: 8,  courses: ["ELEC3",   "ELEC4"] },
+      { n: 9,  courses: ["CSE 191", "GEN-ELEC"] },
+      { n: 10, courses: ["CSE 192"] },
+    ]
+  },
+  biology: {
+    termsTotal: 12,
+    terms: [
+      { n: 1,  courses: ["BILD 1",   "CHEM 6A",   "MATH 10A", "DOC 1"] },
+      { n: 2,  courses: ["BILD 2",   "CHEM 6B",   "MATH 10B"] },
+      { n: 3,  courses: ["BILD 3",   "CHEM 6C",   "PHYS 1A"] },
+      { n: 4,  courses: ["CHEM 140A","PHYS 1B",   "MATH 11"] },
+      { n: 5,  courses: ["CHEM 140B","BICD 100"] },
+      { n: 6,  courses: ["BIBC 100", "BIMM 110"] },
+      { n: 7,  courses: ["BICD 110", "BIBC 102"] },
+      { n: 8,  courses: ["BIMM 100", "ELEC1"] },
+      { n: 9,  courses: ["ELEC2",    "ELEC3"] },
+      { n: 10, courses: ["ELEC4",    "GEN-ELEC"] },
+    ]
+  },
+  psychology: {
+    termsTotal: 10,
+    terms: [
+      { n: 1,  courses: ["PSYC 1",   "PSYC 60",  "BILD 1",  "DOC 1"] },
+      { n: 2,  courses: ["PSYC 101", "PSYC 102", "PSYC 104","DOC 2"] },
+      { n: 3,  courses: ["PSYC 106", "PSYC 108", "PSYC 120"] },
+      { n: 4,  courses: ["PSYC 112", "PSYC 140"] },
+      { n: 5,  courses: ["PSYC 116", "ELEC1",    "ELEC2"] },
+      { n: 6,  courses: ["ELEC3",    "ELEC4",    "GEN-ELEC"] },
+    ]
+  },
+  business: {
+    termsTotal: 12,
+    terms: [
+      { n: 1,  courses: ["ECON 1",    "MATH 20A",  "MGTA 1",   "DOC 1"] },
+      { n: 2,  courses: ["ECON 2",    "MATH 20B",  "MGT 3",    "DOC 2"] },
+      { n: 3,  courses: ["MGTA 2",    "MATH 18",   "MATH 183"] },
+      { n: 4,  courses: ["ECON 100A", "ECON 110A"] },
+      { n: 5,  courses: ["ECON 100B", "MGT 103"] },
+      { n: 6,  courses: ["MGT 181",   "ELEC1"] },
+      { n: 7,  courses: ["MGT 187",   "ELEC2", "ELEC3"] },
+      { n: 8,  courses: ["ELEC4",     "GEN-ELEC"] },
+    ]
+  },
+  nursing: {
+    termsTotal: 10,
+    terms: [
+      { n: 1,  courses: ["BILD 1",   "CHEM 6A",   "FMPH 40", "DOC 1"] },
+      { n: 2,  courses: ["BILD 2",   "CHEM 6B",   "PSYC 1",  "DOC 2"] },
+      { n: 3,  courses: ["BILD 3",   "SOCI 1",    "MATH 11"] },
+      { n: 4,  courses: ["FMPH 101", "FMPH 102",  "FMPH 110"] },
+      { n: 5,  courses: ["FMPH 120", "ELEC1",     "ELEC2"] },
+      { n: 6,  courses: ["FMPH 196", "ELEC3",     "GEN-ELEC"] },
+    ]
+  },
+  mechanical_eng: {
+    termsTotal: 12,
+    terms: [
+      { n: 1,  courses: ["MATH 20A",  "CHEM 6A",  "MAE 8",    "DOC 1"] },
+      { n: 2,  courses: ["MATH 20B",  "PHYS 2A",  "MATH 18"] },
+      { n: 3,  courses: ["MATH 20C",  "PHYS 2B",  "MAE 30A",  "DOC 2"] },
+      { n: 4,  courses: ["MATH 20D",  "PHYS 2C"] },
+      { n: 5,  courses: ["MAE 30B",   "MAE 110A"] },
+      { n: 6,  courses: ["MAE 101A",  "MAE 143B"] },
+      { n: 7,  courses: ["MAE 101C",  "MAE 170",  "ELEC1"] },
+      { n: 8,  courses: ["MAE 197",   "ELEC2",    "ELEC3"] },
+      { n: 9,  courses: ["GEN-ELEC"] },
+    ]
+  },
+};
+
+// ─────────────────────────────────────────────────────────────
+// UC Merced semester plans  (8 semesters)
+// ─────────────────────────────────────────────────────────────
+const UCM_SEMESTER_PLANS = {
+  cs: {
+    termsTotal: 8,
+    terms: [
+      { n: 1, courses: ["CSE 022", "CSE 015", "MATH 011", "WRI 001"] },
+      { n: 2, courses: ["CSE 030", "MATH 012", "PHYS 008", "WRI 010"] },
+      { n: 3, courses: ["CSE 100", "MATH 013", "PHYS 009"] },
+      { n: 4, courses: ["CSE 101", "CSE 105", "MATH 024"] },
+      { n: 5, courses: ["CSE 106", "CSE 120", "CSE 130"] },
+      { n: 6, courses: ["CSE 190", "ELEC1", "GEN-ELEC"] },
+      { n: 7, courses: ["ELEC2", "ELEC3"] },
+    ]
+  },
+  biology: {
+    termsTotal: 8,
+    terms: [
+      { n: 1, courses: ["BIO 001", "CHEM 001", "MATH 011", "WRI 001"] },
+      { n: 2, courses: ["BIO 002", "CHEM 002", "MATH 012", "WRI 010"] },
+      { n: 3, courses: ["BIO 003", "CHEM 010", "PHYS 008", "MATH 018"] },
+      { n: 4, courses: ["CHEM 011", "PHYS 009"] },
+      { n: 5, courses: ["BIO 100", "ELEC1"] },
+      { n: 6, courses: ["BIO 105", "BIO 110", "BIO 120"] },
+      { n: 7, courses: ["BIO 130", "BIO 190", "ELEC2"] },
+      { n: 8, courses: ["ELEC3", "ELEC4", "GEN-ELEC"] },
+    ]
+  },
+  psychology: {
+    termsTotal: 8,
+    terms: [
+      { n: 1, courses: ["PSYC 001", "BIO 001", "MATH 018", "WRI 001"] },
+      { n: 2, courses: ["PSYC 010", "WRI 010"] },
+      { n: 3, courses: ["PSYC 012", "PSYC 100", "PSYC 110"] },
+      { n: 4, courses: ["PSYC 115", "PSYC 120", "PSYC 125"] },
+      { n: 5, courses: ["PSYC 130", "PSYC 180", "ELEC1"] },
+      { n: 6, courses: ["PSYC 195", "ELEC2", "ELEC3"] },
+      { n: 7, courses: ["ELEC4", "GEN-ELEC"] },
+    ]
+  },
+  business: {
+    termsTotal: 8,
+    terms: [
+      { n: 1, courses: ["BUS 001", "BUS 010", "ECON 001", "WRI 001"] },
+      { n: 2, courses: ["BUS 011", "ECON 002", "MATH 011", "WRI 010"] },
+      { n: 3, courses: ["ECON 100", "MATH 018", "BUS 100"] },
+      { n: 4, courses: ["ECON 102", "BUS 110", "BUS 120"] },
+      { n: 5, courses: ["BUS 130", "ELEC1"] },
+      { n: 6, courses: ["BUS 140", "ELEC2", "ELEC3"] },
+      { n: 7, courses: ["BUS 195", "GEN-ELEC"] },
+    ]
+  },
+  nursing: {
+    termsTotal: 8,
+    terms: [
+      { n: 1, courses: ["PH 001", "BIO 001", "CHEM 001", "WRI 001"] },
+      { n: 2, courses: ["PSYC 001", "SOC 001", "MATH 018", "WRI 010"] },
+      { n: 3, courses: ["BIO 120", "PH 100", "PH 110"] },
+      { n: 4, courses: ["PH 120", "PH 130", "ELEC1"] },
+      { n: 5, courses: ["PH 140", "ELEC2", "ELEC3"] },
+      { n: 6, courses: ["PH 190", "GEN-ELEC"] },
+    ]
+  },
+  mechanical_eng: {
+    termsTotal: 8,
+    terms: [
+      { n: 1, courses: ["ME 001", "MATH 011", "CHEM 001", "WRI 001"] },
+      { n: 2, courses: ["MATH 012", "PHYS 008", "WRI 010"] },
+      { n: 3, courses: ["MATH 013", "PHYS 009", "ME 020"] },
+      { n: 4, courses: ["MATH 024", "ME 021", "ME 022"] },
+      { n: 5, courses: ["ME 100", "ME 130", "ME 120"] },
+      { n: 6, courses: ["ME 105", "ME 140"] },
+      { n: 7, courses: ["ME 110", "ME 150", "ELEC1"] },
+      { n: 8, courses: ["ME 190", "ELEC2", "ELEC3", "GEN-ELEC"] },
+    ]
+  },
+};

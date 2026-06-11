@@ -78,12 +78,27 @@ function getActivePlan() {
   if (!state.selectedMajor || !state.selectedCollege) return null;
   const colId = state.selectedCollege.id;
   const isQ = state.selectedCollege.system === 'quarter';
+  // University-specific plans (highest priority)
   if (colId === 'uc_davis' && typeof UCD_QUARTER_PLANS !== 'undefined') {
     return UCD_QUARTER_PLANS[state.selectedMajor] || null;
   }
+  if (colId === 'uc_berkeley' && typeof UCB_SEMESTER_PLANS !== 'undefined') {
+    return UCB_SEMESTER_PLANS[state.selectedMajor] || null;
+  }
+  if (colId === 'ucla' && typeof UCLA_QUARTER_PLANS !== 'undefined') {
+    return UCLA_QUARTER_PLANS[state.selectedMajor] || null;
+  }
+  if (colId === 'ucsd' && typeof UCSD_QUARTER_PLANS !== 'undefined') {
+    return UCSD_QUARTER_PLANS[state.selectedMajor] || null;
+  }
+  if (colId === 'uc_merced' && typeof UCM_SEMESTER_PLANS !== 'undefined') {
+    return UCM_SEMESTER_PLANS[state.selectedMajor] || null;
+  }
+  // Generic fallback
   if (isQ) return QUARTER_PLANS[state.selectedMajor] || null;
   return SEMESTER_PLANS[state.selectedMajor] || null;
 }
+
 
 function getPlannerStartYear() {
   const parsed = parseInt(state.plannerStartYear, 10);
