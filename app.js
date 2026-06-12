@@ -2092,6 +2092,40 @@ function sendQuickQuestion(btn) {
   setTimeout(sendChatMessage, 100);
 }
 
+// ── Gemini API key management ────────────────────────────────
+function initApiKeyPanel() {
+  const input = document.getElementById('gemini-api-key-input');
+  const hint  = document.getElementById('api-key-hint');
+  if (!input || !hint) return;
+  const saved = localStorage.getItem('UNIPATH_GEMINI_API_KEY') || '';
+  if (saved) {
+    input.value = saved;
+    hint.innerHTML = '✅ <strong>Key active.</strong> AI responses enabled. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Change key</a>';
+    hint.style.color = 'var(--success, #4ade80)';
+    setChatAiStatus('ready', 'AI ready');
+  }
+}
+
+function saveGeminiKey() {
+  const input = document.getElementById('gemini-api-key-input');
+  const hint  = document.getElementById('api-key-hint');
+  const btn   = document.getElementById('gemini-api-key-save');
+  if (!input) return;
+  const key = input.value.trim();
+  if (!key) {
+    localStorage.removeItem('UNIPATH_GEMINI_API_KEY');
+    hint.innerHTML = 'Key cleared. Enter a new <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> key to enable AI.';
+    hint.style.color = '';
+    setChatAiStatus('fallback', 'Planner fallback');
+    return;
+  }
+  localStorage.setItem('UNIPATH_GEMINI_API_KEY', key);
+  hint.innerHTML = '✅ <strong>Key saved!</strong> AI responses are now enabled.';
+  hint.style.color = 'var(--success, #4ade80)';
+  if (btn) { btn.textContent = 'Saved ✓'; setTimeout(() => { btn.textContent = 'Save'; }, 1800); }
+  setChatAiStatus('ready', 'AI ready');
+}
+
 function setChatAiStatus(mode, message) {
   if (!advisorStatus || !chatAiStatusText) return;
   advisorStatus.classList.remove('ai-ready', 'ai-fallback', 'ai-error');
@@ -2155,13 +2189,70 @@ function buildAiPrompt(userInput, context) {
   return [
     'You are UniPath AI Advisor for college course planning.',
     'Give concise, supportive, practical advising guidance.',
-    'Use the planner context below and avoid inventing details that are not provided.',
+    'You have real knowledge of UC university course catalogs (UC Davis, UC Berkeley, UCLA, UCSD, UC Merced).',
+    'Use that knowledge to answer questions about specific courses, prerequisites, majors, and degree requirements accurately.',
+    'Use the planner context below and avoid inventing details not supported by real catalogs.',
     'If context is missing (no school/major/courses), tell the student what to complete in the planner.',
     'Prefer concrete next-step advice for course sequencing, prerequisites, GPA improvement, and graduation planning.',
     '',
     `Student question: ${userInput}`,
     `Planner context JSON: ${JSON.stringify(context)}`
   ].join('\n');
+}
+
+/**
+ * lookupWithAI — sends a structured catalog-lookup query to Gemini and returns
+ * a parsed JSON object. Use for validating/enriching course data.
+ *
+ * @param {string} query  - Natural-language question, e.g. "What is MATH 032 at UC Merced?"
+ * @param {string} schema - JSON schema hint describing the expected output shape.
+ * @returns {Promise<object|null>} Parsed JSON from Gemini, or null if unavailable.
+ */
+async function lookupWithAI(query, schema = '') {
+  const cfg = getChatAiConfig();
+  if (!cfg || cfg.provider !== 'gemini') return null;
+
+  const systemPrompt = [
+    'You are a university course catalog expert with accurate knowledge of UC campus offerings.',
+    'Answer the following question by returning ONLY a valid JSON object matching the schema provided.',
+    'Do not add markdown fences, explanations, or extra text — only raw JSON.',
+    schema ? `Expected JSON schema: ${schema}` : ''
+  ].filter(Boolean).join('\n');
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`;
+  try {
+    const data = await fetchJsonWithTimeout(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.apiKey },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\nQuestion: ${query}` }] }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 800 }
+      })
+    });
+    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    // Strip markdown fences if present
+    const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/i, '').trim();
+    return JSON.parse(cleaned);
+  } catch (err) {
+    console.warn('lookupWithAI failed:', err?.message || err);
+    return null;
+  }
+}
+
+/**
+ * lookupCourseWithAI — looks up a specific course at a university and returns
+ * a catalog-ready course object: { code, name, credits, prereqs, description }.
+ *
+ * @param {string} courseCode   - e.g. "MATH 032"
+ * @param {string} university   - e.g. "UC Merced"
+ * @param {string} major        - e.g. "Computer Science" (context hint, optional)
+ * @returns {Promise<{code:string,name:string,credits:number,prereqs:string[],description:string}|null>}
+ */
+async function lookupCourseWithAI(courseCode, university, major = '') {
+  const majorHint = major ? ` (in the context of the ${major} major)` : '';
+  const query = `What is ${courseCode} at ${university}${majorHint}? Provide: course code, full name, units/credits (as a number), list of prerequisite course codes, and a one-sentence description.`;
+  const schema = '{"code":"string","name":"string","credits":number,"prereqs":["string"],"description":"string"}';
+  return lookupWithAI(query, schema);
 }
 
 async function fetchJsonWithTimeout(url, options = {}) {
@@ -2629,4 +2720,12 @@ Object.assign(window, {
   // Chat
   sendChatMessage,
   sendQuickQuestion,
+  saveGeminiKey,
+
+  // AI course/university lookup
+  lookupWithAI,
+  lookupCourseWithAI,
 });
+
+// Initialise API key panel after DOM is ready
+initApiKeyPanel();

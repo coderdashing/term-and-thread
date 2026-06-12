@@ -406,6 +406,15 @@
             <button class="topic-chip" onclick="sendQuickQuestion(this)">Show my semester plan</button>
             <button class="topic-chip" onclick="sendQuickQuestion(this)">What are the hardest courses?</button>
           </div>
+          <div class="chat-api-panel" id="chat-api-panel">
+            <p class="topics-label">Gemini API Key</p>
+            <div class="api-key-row">
+              <input type="password" id="gemini-api-key-input" class="api-key-input"
+                placeholder="AIza…" autocomplete="off" spellcheck="false" />
+              <button class="api-key-save-btn" id="gemini-api-key-save" onclick="saveGeminiKey()">Save</button>
+            </div>
+            <p class="api-key-hint" id="api-key-hint">Enter your <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> key to enable live AI responses.</p>
+          </div>
         </div>
         <div class="chat-main">
           <div class="chat-messages" id="chat-messages">
