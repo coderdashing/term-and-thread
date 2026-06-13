@@ -1,3 +1,4 @@
+
 // Global wrapper so HTML onclick="GenerateRecommendations()" works (exposed via window.* block at bottom)
 function GenerateRecommendations() {
   generateRecommendations();
@@ -9,7 +10,9 @@ const state = {
   selectedCollege: null,   // college object from COLLEGES_DATA
   selectedTerm: null,      // selected term name from selected college terms
   selectedTermYear: null,  // selected term year from planner controls
-  selectedTermKey: null,   // unique key for selected planner term option
+  selectedTermKey:// CHANGE THIS:
+  const AI_MAX_OUTPUT_TOKENS = 1200; // Raised from 550 to allow full lists
+  const AI_TEMPERATURE = 0.2;        // Lowered from 0.4 for a tighter, less wordy response null,   // unique key for selected planner term option
   plannerStartYear: '',    // projected graduation planning start year
   plannerAnchorDate: '',   // current date anchor (YYYY-MM-DD)
   selectedMajor: null,     // major key string
@@ -843,7 +846,7 @@ function selectMajor(key) {
   }
 
   renderMajorList(document.getElementById('major-search').value);
-  const major = MAJORS_DATA[key];
+  const major = getActiveMajor();
   document.getElementById('selected-major-icon').textContent = major.icon;
   document.getElementById('selected-major-name').textContent = major.name;
   document.getElementById('selected-major-bar').style.display = 'flex';
@@ -2186,19 +2189,14 @@ function buildChatPlannerContext() {
 }
 
 function buildAiPrompt(userInput, context) {
+function buildAiPrompt(userInput, context) {
   return [
     'You are UniPath AI Advisor for college course planning.',
     'Give concise, supportive, practical advising guidance.',
-    'You have real knowledge of UC university course catalogs (UC Davis, UC Berkeley, UCLA, UCSD, UC Merced).',
-    'Use that knowledge to answer questions about specific courses, prerequisites, majors, and degree requirements accurately.',
-    'Use the planner context below and avoid inventing details not supported by real catalogs.',
-    'If context is missing (no school/major/courses), tell the student what to complete in the planner.',
-    'Prefer concrete next-step advice for course sequencing, prerequisites, GPA improvement, and graduation planning.',
-    '',
-    `Student question: ${userInput}`,
-    `Planner context JSON: ${JSON.stringify(context)}`
+    'CRITICAL: If listing missing courses, only group them by major categories and summarize them. Keep the entire response under 300 words so it never cuts off.', // <-- Add this line
+    // ... rest of prompt lines
   ].join('\n');
-}
+}}
 
 /**
  * lookupWithAI — sends a structured catalog-lookup query to Gemini and returns
@@ -2473,165 +2471,60 @@ function removeTyping() { document.getElementById('typing-indicator')?.remove();
 
 // ===== CHAT RESPONSE ENGINE =====
 function generateChatResponse(input) {
-  const q = input.toLowerCase();
-  const major = state.selectedMajor ? getActiveMajor() : null;
-  const college = state.selectedCollege;
-  const taken = state.takenCourses;
-  const takenList = Object.values(taken);
-
-  if (!state.selectedCollege) {
-    return `Please <strong>select your college</strong> in Step 1 of the Course Planner first — I'll be able to tailor your plan to your school's semester or quarter system! 🎓`;
-  }
-  if (!state.selectedMajor) {
-    return `You're at <strong>${college.name}</strong> (${college.system} system). Now head to the <strong>Course Planner</strong> to select your major so I can give personalized advice!`;
-  }
-
-  const isQ = college.system === 'quarter';
-  const termWord = isQ ? 'quarter' : 'semester';
-
-  if (q.includes('semester plan') || q.includes('quarter plan') || q.includes('show my semester') || q.includes('show my quarter') || (q.includes('schedule') && !q.includes('credit')) || q.includes('my schedule')) {
-    const plan = isQ ? QUARTER_PLANS[state.selectedMajor] : SEMESTER_PLANS[state.selectedMajor];
-    if (!plan) return `I don't have a plan for this major yet.`;
-    let currentTerm = plan.terms[0];
-    for (const t of plan.terms) {
-      const realCodes = t.courses.filter(c => !c.startsWith('ELEC') && c !== 'GEN-ELEC');
-      if (realCodes.some(c => !taken[c] || taken[c].grade === 'F' || taken[c].grade === 'W')) { currentTerm = t; break; }
-    }
-    const label = getTermLabel(currentTerm.n, isQ);
-    const courses = currentTerm.courses.filter(c => !c.startsWith('ELEC') && c !== 'GEN-ELEC');
-    let msg = `Based on your progress, here's your suggested <strong>${label}</strong> schedule:<br><div class="course-list">`;
-    courses.forEach(code => {
-      const c = findCourse(major, code);
-      if (c) msg += `<div class="msg-course-chip"><strong>${c.code}</strong> — ${c.name} (${c.credits} cr)</div>`;
-    });
-    msg += `</div><br>Visit the <strong>Semester Plan</strong> tab for the full term-by-term view!`;
-    return msg;
-  }
-
-  if (q.includes('how many') || q.includes('left') || q.includes('when') || q.includes('finish') || q.includes('year') || (q.includes('semester') && q.includes('left')) || (q.includes('quarter') && q.includes('left'))) {
-    const done = takenList.reduce((s, c) => s + c.credits, 0);
-    const rem = Math.max(0, major.totalCredits - done);
-    const credPerTerm = isQ ? 12 : 15;
-    const terms = Math.ceil(rem / credPerTerm);
-    if (rem === 0) return `🎓 All credits done! Please confirm graduation clearance.`;
-    return `With <strong>${rem} credits</strong> remaining at <strong>${college.name}</strong>:<br><br>
-    • ~<strong>${terms} ${termWord}s</strong> (at ${credPerTerm} credits/${termWord})<br>
-    • ~<strong>${(terms / (isQ ? 3 : 2)).toFixed(1)} years</strong> left to graduation`;
-  }
-
-  if (q.match(/\b(college|school|system|which school|what school|what college|my school)\b/)) {
-    return `You're enrolled at <strong>${college.name}</strong> in <strong>${college.location}</strong>.<br>
-    They use a <strong>${college.system}</strong> system with ${college.terms.length} terms per year: <em>${college.terms.join(', ')}</em>.<br><br>
-    Your major plan has been adjusted to ${isQ ? 12 : 8} ${termWord}s across 4 years.`;
-  }
-
-  if (q.includes('gpa') || q.includes('grade point') || q.includes('how am i doing')) {
-    if (!takenList.length) return `Add your completed courses in Step 4 of the Course Planner first!`;
-    const gpa = calculateGPA();
-    let msg = `Your GPA at <strong>${college.name}</strong> is <strong>${gpa.toFixed(2)}</strong>. `;
-    if (gpa >= 3.7) msg += `Excellent! 🌟 Honors track.`;
-    else if (gpa >= 3.3) msg += `Great work! Strong academic standing.`;
-    else if (gpa >= 3.0) msg += `Good job! Above average.`;
-    else if (gpa >= major.minGPA) msg += `⚠️ Close to the ${major.minGPA} minimum for ${major.name}. Consider retaking low-grade courses.`;
-    else msg += `⛔ Below the ${major.minGPA} minimum. Please speak with your academic advisor.`;
-    return msg;
-  }
-
-  if (q.includes('graduate') || q.includes('progress') || q.includes('credits') || q.includes('how many')) {
-    const done = takenList.reduce((s, c) => s + c.credits, 0);
-    const remaining = Math.max(0, major.totalCredits - done);
-    const termsLeft = Math.ceil(remaining / (isQ ? 12 : 15));
-    return `Your <strong>${major.name}</strong> progress at <strong>${college.name}</strong>:<br><br>
-    • Total credits required: <strong>${major.totalCredits}</strong><br>
-    • Credits completed: <strong>${done}</strong><br>
-    • Credits remaining: <strong>${remaining}</strong><br>
-    • Estimated ${termWord}s left: <strong>~${termsLeft}</strong><br>
-    ${remaining === 0 ? '<br>🎉 All credits completed — confirm clearance with your registrar!' : ''}`;
-  }
-
-  if (q.includes('next') || q.includes('take') || q.includes('recommend') || q.includes('suggest') || q.includes('should i')) {
-    if (!state.recommendations.length) generateRecommendations();
-    const top = state.recommendations.slice(0, 5);
-    if (!top.length) return `🎉 All required courses completed! Confirm graduation clearance with your advisor.`;
-    let msg = `For next ${termWord} at <strong>${college.name}</strong>, I recommend:<br><div class="course-list">`;
-    top.forEach(r => {
-      const tag = r.priority === 'retake' ? '🔄 Retake' : r.type === 'required' ? '⭐ Required' : '🎯 Elective';
-      msg += `<div class="msg-course-chip"><strong>${r.code}</strong> — ${r.name} (${r.credits} cr) · <em>${tag}</em></div>`;
-    });
-    msg += `</div><br>See the <strong>Semester Plan</strong> and <strong>Roadmap</strong> tabs for more!`;
-    return msg;
-  }
-
-  if (q.includes('retake') || q.includes('failed') || q.includes('low grade')) {
-    const retakes = takenList.filter(c => { const p = GRADE_POINTS[c.grade]; return p !== null && p !== undefined && p < 2.0; });
-    if (!retakes.length) return `🎉 No courses below a C — no retakes needed!`;
-    let msg = `<strong>${retakes.length}</strong> course(s) to retake:<br><div class="course-list">`;
-    retakes.forEach(c => msg += `<div class="msg-course-chip"><strong>${c.code}</strong> — ${c.name} | ${c.grade}</div>`);
-    return msg + '</div>';
-  }
-
-  if (q.includes('elective') || q.includes('optional')) {
-    const electives = major.categories.electives?.courses || [];
-    const takenElec = electives.filter(e => taken[e.code] && taken[e.code].grade !== 'F');
-    const needed = (major.categories.electives?.required || 0) - takenElec.length;
-    if (needed <= 0) return `You've completed all required electives for <strong>${major.name}</strong>! 🎉`;
-    const avail = electives.filter(e => {
-      const t = taken[e.code];
-      return (!t || t.grade === 'F') && prereqsMet(e.prereqs);
-    }).slice(0, 6);
-    let msg = `You need <strong>${needed}</strong> more elective(s). Available options:<br><div class="course-list">`;
-    avail.forEach(c => msg += `<div class="msg-course-chip"><strong>${c.code}</strong> — ${c.name} (${c.credits} cr)</div>`);
-    return msg + '</div>';
-  }
-
-  if (q.includes('semester') || q.includes('quarter') || q.includes('year') || q.includes('when') || q.includes('finish')) {
-    const done = takenList.reduce((s, c) => s + c.credits, 0);
-    const rem = Math.max(0, major.totalCredits - done);
-    const credPerTerm = isQ ? 12 : 15;
-    const terms = Math.ceil(rem / credPerTerm);
-    if (rem === 0) return `🎓 All credits done! Please confirm graduation clearance.`;
-    return `With <strong>${rem} credits</strong> remaining at <strong>${college.name}</strong>:<br><br>
-    • ~<strong>${terms} ${termWord}s</strong> (at ${credPerTerm} credits/${termWord})<br>
-    • ~<strong>${(terms / (isQ ? 3 : 2)).toFixed(1)} years</strong> left`;
-  }
-
-  if (q.includes('hard') || q.includes('difficult') || q.includes('challenging')) {
-    const hard = Object.entries(COURSE_DIFFICULTY).filter(([,d]) => d === 'hard').map(([c]) => c);
-    const majorCodes = getAllCourseCodes(major);
-    const hardInMajor = hard.filter(c => majorCodes.includes(c)).slice(0, 5);
-    if (!hardInMajor.length) return `No specific difficulty data for this major's courses. Generally, upper-division required courses are most challenging.`;
-    let msg = `Hardest courses in <strong>${major.name}</strong>:<br><ul>`;
-    hardInMajor.forEach(code => { const c = findCourse(major, code); msg += `<li><strong>${code}</strong>${c ? ' — ' + c.name : ''} ⚠️</li>`; });
-    return msg + `</ul>Balance your load by pairing them with easier courses.`;
-  }
-
-  const codeMatch = input.match(/\b([A-Z]{2,6}\s*\d{3}[A-Z]?)\b/i);
+// ==========================================
+  // UPDATED COURSE CODE PARSER & LOOKUP
+  // ==========================================
+  const codeMatch = input.match(/\b([A-Z]{2,6})\s*(0?\d{2,3}[A-Z]?)\b/i);
   if (codeMatch) {
-    const code = codeMatch[1].toUpperCase().replace(/\s+/, '');
-    const course = findCourse(major, code);
-    if (!course) return `<strong>${code}</strong> isn't in your ${major.name} curriculum. Check the Requirements tab.`;
-    if (!course.prereqs.length) return `<strong>${course.code} — ${course.name}</strong> has no prerequisites! Enroll anytime.`;
+    const dept = codeMatch[1].toUpperCase();
+    let num = codeMatch[2].toUpperCase();
+    
+    // Normalize digit padding (e.g., "CSE 31" -> "031")
+    if (num.length === 2) num = "0" + num;
+    if (num.length === 1) num = "00" + num;
+    
+    const code = `${dept} ${num}`; 
+    
+    // FIX: Scan BOTH the campus-specific catalog AND generic catalog
+    let course = null;
+    const currentCollegeId = state.selectedCollege ? state.selectedCollege.id : null;
+    
+    if (currentCollegeId && typeof UNIVERSITY_MAJORS !== 'undefined' && UNIVERSITY_MAJORS[currentCollegeId]?.[state.selectedMajor]) {
+      const campusMajor = UNIVERSITY_MAJORS[currentCollegeId][state.selectedMajor];
+      for (const cat of Object.values(campusMajor.categories)) {
+        const found = cat.courses.find(c => c.code === code);
+        if (found) { course = found; break; }
+      }
+    }
+    
+    // Fall back to generic major catalog if still not found
+    if (!course && major) {
+      for (const cat of Object.values(major.categories)) {
+        const found = cat.courses.find(c => c.code === code);
+        if (found) { course = found; break; }
+      }
+    }
+    
+    if (!course) {
+      return `<strong>${code}</strong> isn't explicitly found in your active curriculum catalog list. Verify the active selection in your Requirements panel.`;
+    }
+    
+    // Track localized transcript values out of state
     const statuses = course.prereqs.map(p => {
-      const t = taken[p]; const ok = t && t.grade !== 'F' && t.grade !== 'W' && t.grade !== 'IP';
-      return `${p} ${ok ? '✅' : '❌'}`;
-    });
+      const t = taken[p]; 
+      const ok = t && t.grade !== 'F' && t.grade !== 'W' && t.grade !== 'IP';
+      return `<li>${p} ${ok ? '✅ (Completed)' : '❌ (Missing)'}</li>`;
+    }).join('');
+    
     const allMet = prereqsMet(course.prereqs);
-    return `<strong>${course.code} — ${course.name}</strong><br>Prerequisites:<br><ul>${statuses.map(s => `<li>${s}</li>`).join('')}</ul>
-    ${allMet ? '✅ All prerequisites met — you can register!' : '❌ Some prerequisites still needed.'}`;
+    return `<strong>${course.code} — ${course.name}</strong> (${course.credits} units)<br><br>
+            <strong>Pathway Status Check:</strong><br>
+            <ul>${statuses || '<li>No prerequisites required! Enrolls freely.</li>'}</ul><br>
+            ${allMet 
+            ? '✅ <strong>All clear!</strong> You have met the requirements and can schedule this course.' 
+              : '❌ <strong>Path locked.</strong> Complete the missing prerequisite courses shown above first.'}`;
   }
-
-  if (q.match(/^(hi|hello|hey|howdy|sup)/)) {
-    return `Hey! 👋 You're at <strong>${college.name}</strong> studying <strong>${major.name}</strong> on a ${college.system} system. Ask me about your GPA, semester plan, next courses, or specific prerequisites!`;
-  }
-
-  return `I can help with:<br><ul>
-  <li>📅 <em>"Show my semester plan"</em></li>
-  <li>📊 <em>"How's my GPA?"</em></li>
-  <li>🎓 <em>"How many ${termWord}s left?"</em></li>
-  <li>📌 <em>"What should I take next ${termWord}?"</em></li>
-  <li>🔍 <em>"What are prereqs for CS403?"</em></li>
-  <li>🔄 <em>"Do I need to retake anything?"</em></li>
-  </ul>`;
+  // ==========================================
 }
 
 // ===== HELPERS =====

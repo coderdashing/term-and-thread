@@ -2181,6 +2181,7 @@ UNIVERSITY_MAJORS.uc_merced = {
           { code: "CSE 022",  name: "Introduction to Programming & Computational Thinking", credits: 4, prereqs: [] },
           { code: "CSE 024",  name: "Advanced Programming in C++", credits: 4, prereqs: ["CSE 022"] },
           { code: "CSE 030",  name: "Computer Organization & Assembly Language", credits: 3, prereqs: ["CSE 024"] },
+          { code: "CSE 031",  name: "Introduction to Computer Organization", credits: 4, prereqs: ["CSE 030"] },
           { code: "MATH 021", name: "Calculus I for Physical Sciences & Engineering", credits: 4, prereqs: [] },
           { code: "MATH 022", name: "Calculus II for Physical Sciences & Engineering", credits: 4, prereqs: ["MATH 021"] },
           { code: "MATH 023", name: "Vector Calculus", credits: 4, prereqs: ["MATH 022"] },
@@ -2564,9 +2565,9 @@ const UCM_SEMESTER_PLANS = {
     terms: [
       { n: 1, courses: ["CSE 022", "CSE 015", "MATH 021", "WRI 001"] },
       { n: 2, courses: ["CSE 024", "MATH 022", "PHYS 008", "WRI 010"] },
-      { n: 3, courses: ["CSE 030", "CSE 100", "MATH 023", "PHYS 009"] },
-      { n: 4, courses: ["CSE 101", "CSE 105", "MATH 024", "MATH 032"] },
-      { n: 5, courses: ["CSE 106", "CSE 120", "CSE 130"] },
+      { n: 3, courses: ["CSE 030", "CSE 031", "MATH 023", "PHYS 009"] },
+      { n: 4, courses: ["CSE 100","CSE 101",  "MATH 024", "MATH 032"] },
+      { n: 5, courses: ["CSE 105","CSE 106", "CSE 120", "CSE 130"] },
       { n: 6, courses: ["CSE 190", "ELEC1", "GEN-ELEC"] },
       { n: 7, courses: ["ELEC2", "ELEC3"] },
     ]
