@@ -10,9 +10,7 @@ const state = {
   selectedCollege: null,   // college object from COLLEGES_DATA
   selectedTerm: null,      // selected term name from selected college terms
   selectedTermYear: null,  // selected term year from planner controls
-  selectedTermKey:// CHANGE THIS:
-  const AI_MAX_OUTPUT_TOKENS = 1200; // Raised from 550 to allow full lists
-  const AI_TEMPERATURE = 0.2;        // Lowered from 0.4 for a tighter, less wordy response null,   // unique key for selected planner term option
+  selectedTermKey: null,   // unique key for selected planner term option
   plannerStartYear: '',    // projected graduation planning start year
   plannerAnchorDate: '',   // current date anchor (YYYY-MM-DD)
   selectedMajor: null,     // major key string
@@ -955,16 +953,32 @@ function updateProgress() {
 }
 
 // ===== COURSES TAKEN =====
+function toggleCustomCourseFields(val) {
+  const isCustom = val === '__custom__';
+  const codeGrp = document.getElementById('custom-course-code-group');
+  const nameGrp = document.getElementById('custom-course-name-group');
+  const unitsGrp = document.getElementById('custom-course-units-group');
+  if (codeGrp) codeGrp.style.display = isCustom ? 'block' : 'none';
+  if (nameGrp) nameGrp.style.display = isCustom ? 'block' : 'none';
+  if (unitsGrp) unitsGrp.style.display = isCustom ? 'block' : 'none';
+}
+
 function populateCourseSelect() {
   if (!state.selectedMajor) return;
   const major = getActiveMajor();
   const sel = document.getElementById('course-select');
-  sel.innerHTML = '<option value="">— Select a course —</option>';
+  if (!sel) return;
+  sel.innerHTML = '<option value="">— Select a course —</option><option value="__custom__">✏️ Custom Course Code (e.g. SPRK 001)…</option>';
+
+  const addedCodes = new Set();
+
+  // 1. Primary Major Requirements
+  const primaryGrp = document.createElement('optgroup');
+  primaryGrp.label = `⭐ ${major.name} Requirements`;
   Object.entries(major.categories).forEach(([, cat]) => {
-    const grp = document.createElement('optgroup');
-    grp.label = cat.label;
     cat.courses.forEach(c => {
       if (c.code === 'GEN-ELEC') return;
+      addedCodes.add(c.code);
       const t = state.takenCourses[c.code];
       if (t && t.grade !== 'F' && t.grade !== 'W') return;
       const opt = document.createElement('option');
@@ -972,34 +986,194 @@ function populateCourseSelect() {
       opt.dataset.credits = c.credits;
       opt.dataset.name = c.name;
       opt.textContent = `${c.code} – ${c.name} (${c.credits} cr)`;
-      grp.appendChild(opt);
+      primaryGrp.appendChild(opt);
     });
-    if (grp.children.length) sel.appendChild(grp);
   });
+  if (primaryGrp.children.length) sel.appendChild(primaryGrp);
+
+  // 2. University-Specific Other Majors
+  const currentCollegeId = state.selectedCollege?.id;
+  if (currentCollegeId && typeof UNIVERSITY_MAJORS !== 'undefined' && UNIVERSITY_MAJORS[currentCollegeId]) {
+    Object.entries(UNIVERSITY_MAJORS[currentCollegeId]).forEach(([mKey, mObj]) => {
+      if (mKey === state.selectedMajor) return;
+      const otherGrp = document.createElement('optgroup');
+      otherGrp.label = `🏛️ ${mObj.name} (Other Major)`;
+      Object.entries(mObj.categories).forEach(([, cat]) => {
+        cat.courses?.forEach(c => {
+          if (c.code === 'GEN-ELEC' || addedCodes.has(c.code)) return;
+          addedCodes.add(c.code);
+          const t = state.takenCourses[c.code];
+          if (t && t.grade !== 'F' && t.grade !== 'W') return;
+          const opt = document.createElement('option');
+          opt.value = c.code;
+          opt.dataset.credits = c.credits;
+          opt.dataset.name = c.name;
+          opt.textContent = `${c.code} – ${c.name} (${c.credits} cr)`;
+          otherGrp.appendChild(opt);
+        });
+      });
+      if (otherGrp.children.length) sel.appendChild(otherGrp);
+    });
+  }
+
+  // 3. Generic Catalog Other Majors
+  if (typeof MAJORS_DATA !== 'undefined') {
+    Object.entries(MAJORS_DATA).forEach(([mKey, mObj]) => {
+      if (mKey === state.selectedMajor) return;
+      const otherGrp = document.createElement('optgroup');
+      otherGrp.label = `${mObj.icon || '📚'} ${mObj.name}`;
+      Object.entries(mObj.categories).forEach(([, cat]) => {
+        cat.courses?.forEach(c => {
+          if (c.code === 'GEN-ELEC' || addedCodes.has(c.code)) return;
+          addedCodes.add(c.code);
+          const t = state.takenCourses[c.code];
+          if (t && t.grade !== 'F' && t.grade !== 'W') return;
+          const opt = document.createElement('option');
+          opt.value = c.code;
+          opt.dataset.credits = c.credits;
+          opt.dataset.name = c.name;
+          opt.textContent = `${c.code} – ${c.name} (${c.credits} cr)`;
+          otherGrp.appendChild(opt);
+        });
+      });
+      if (otherGrp.children.length) sel.appendChild(otherGrp);
+    });
+  }
 }
 
 function addCourse() {
   const sel = document.getElementById('course-select');
   const gradeEl = document.getElementById('grade-select');
-  if (!sel.value) { sel.focus(); return; }
-  const code = sel.value;
-  const opt = sel.querySelector(`option[value="${code}"]`);
+  if (!sel || !sel.value) { sel?.focus(); return; }
+
+  let code = '';
+  let name = '';
+  let credits = 3;
+
+  if (sel.value === '__custom__') {
+    const codeInput = document.getElementById('custom-course-code-input');
+    const nameInput = document.getElementById('custom-course-name-input');
+    const unitsInput = document.getElementById('custom-course-units-input');
+    
+    code = (codeInput?.value || '').trim().toUpperCase();
+    if (!code) { codeInput?.focus(); return; }
+    name = (nameInput?.value || '').trim() || code;
+    credits = parseInt(unitsInput?.value || '4', 10) || 4;
+    
+    // Clear custom input fields
+    if (codeInput) codeInput.value = '';
+    if (nameInput) nameInput.value = '';
+    toggleCustomCourseFields('');
+  } else {
+    code = sel.value;
+    const opt = sel.querySelector(`option[value="${code}"]`);
+    name = opt?.dataset.name || code;
+    credits = parseInt(opt?.dataset.credits || 3, 10);
+  }
 
   const termKey = state.recommenderTerm ? state.recommenderTerm.key : '';
   const termLabel = state.recommenderTerm ? state.recommenderTerm.label : '';
 
   state.takenCourses[code] = {
-    code, grade: gradeEl.value,
-    name: opt?.dataset.name || code,
-    credits: parseInt(opt?.dataset.credits || 3),
+    code,
+    name,
+    credits,
+    grade: gradeEl.value,
     termKey: termKey,
-    termLabel: termLabel
+    termLabel: termLabel,
+    prereqs: []
   };
   populateCourseSelect();
   updateTakenList();
   renderRequirements(state.currentReqTab);
   if (state.semView === 'suggested') renderSuggestedTimeline(state.selectedCollege?.system === 'quarter');
   sel.value = '';
+}
+
+async function addQuickCustomCourse() {
+  const codeInput = document.getElementById('quick-custom-code-input');
+  const nameInput = document.getElementById('quick-custom-name-input');
+  const gradeEl = document.getElementById('quick-custom-grade-select');
+  const statusEl = document.getElementById('quick-custom-status');
+  if (!codeInput) return;
+
+  const rawCode = codeInput.value.trim().toUpperCase();
+  if (!rawCode) { codeInput.focus(); return; }
+
+  const collegeName = state.selectedCollege ? state.selectedCollege.name : 'University';
+  const majorObj = getActiveMajor();
+  const majorName = majorObj ? majorObj.name : '';
+
+  // 1. Check local catalog first
+  const found = findCourse(majorObj, rawCode);
+
+  let finalName = (nameInput?.value || '').trim();
+  let finalCredits = 4;
+  let finalPrereqs = [];
+  let statusMessage = '';
+
+  if (found) {
+    // Recognized in local catalog!
+    finalName = finalName || found.name;
+    finalCredits = found.credits || 4;
+    finalPrereqs = found.prereqs || [];
+    statusMessage = `✅ <strong>Recognized in Local Catalog:</strong> ${rawCode} — ${escHtml(finalName)} (${finalCredits} cr)`;
+  } else {
+    // Not found in local preset catalog — check if AI API is available
+    const cfg = getChatAiConfig();
+    if (cfg && cfg.provider === 'gemini') {
+      if (statusEl) {
+        statusEl.style.display = 'block';
+        statusEl.style.color = '#fbbf24';
+        statusEl.innerHTML = `⏳ <em>${rawCode}</em> not in local catalog list. Checking Gemini AI for catalog details at ${collegeName}…`;
+      }
+      try {
+        const aiResult = await lookupCourseWithAI(rawCode, collegeName, majorName);
+        if (aiResult && aiResult.name && aiResult.name !== 'Course Info Unavailable') {
+          finalName = finalName || aiResult.name;
+          finalCredits = aiResult.credits || 4;
+          finalPrereqs = aiResult.prereqs || [];
+          statusMessage = `✨ <strong>AI Verified Catalog Course:</strong> ${rawCode} — ${escHtml(finalName)} (${finalCredits} cr)`;
+        } else {
+          finalName = finalName || rawCode;
+          statusMessage = `❌ <strong>AI Catalog Lookup:</strong> <em>${rawCode}</em> was not recognized in ${escHtml(collegeName)}'s official course catalog. <em>(Added as custom ${finalCredits}-unit elective)</em>`;
+        }
+      } catch (err) {
+        finalName = finalName || rawCode;
+        statusMessage = `⚠️ <strong>AI Connection Error:</strong> Could not verify <em>${rawCode}</em> via Gemini API (${escHtml(err?.message || 'Offline or quota limit')}). Added as custom ${finalCredits}-unit course.`;
+      }
+    } else {
+      // No API key configured
+      finalName = finalName || rawCode;
+      statusMessage = `ℹ️ <strong>Not in preset catalog:</strong> Added <em>${rawCode}</em> as a custom ${finalCredits}-unit course. <em>(Save a Gemini key in AI Advisor tab for live AI catalog verification)</em>`;
+    }
+  }
+
+  const termKey = state.recommenderTerm ? state.recommenderTerm.key : '';
+  const termLabel = state.recommenderTerm ? state.recommenderTerm.label : '';
+
+  state.takenCourses[rawCode] = {
+    code: rawCode,
+    name: finalName,
+    credits: finalCredits,
+    grade: gradeEl ? gradeEl.value : 'A',
+    termKey,
+    termLabel,
+    prereqs: finalPrereqs
+  };
+
+  codeInput.value = '';
+  if (nameInput) nameInput.value = '';
+  if (statusEl) {
+    statusEl.style.display = 'block';
+    statusEl.style.color = statusMessage.includes('✅') || statusMessage.includes('✨') ? 'var(--green, #34d399)' : 'var(--text-secondary)';
+    statusEl.innerHTML = statusMessage;
+  }
+
+  populateCourseSelect();
+  updateTakenList();
+  renderRequirements(state.currentReqTab);
+  if (state.semView === 'suggested') renderSuggestedTimeline(state.selectedCollege?.system === 'quarter');
 }
 
 function removeCourse(code) {
@@ -1993,6 +2167,44 @@ function updateTermName(id, val) {
   if (term) term.name = val;
 }
 
+const termStatusMessages = new Map();
+
+function checkTermCourseStatus(termId) {
+  const input = document.getElementById(`term-custom-input-${termId}`);
+  const statusEl = document.getElementById(`term-status-${termId}`);
+  if (!input || !statusEl) return;
+
+  const rawCode = input.value.trim().toUpperCase();
+  if (!rawCode) {
+    statusEl.style.display = 'none';
+    statusEl.innerHTML = '';
+    return;
+  }
+
+  const collegeName = state.selectedCollege ? state.selectedCollege.name : 'University';
+  const majorObj = getActiveMajor();
+  const found = findCourse(majorObj, rawCode);
+
+  let msg = '';
+  let isGood = false;
+
+  if (found) {
+    isGood = true;
+    msg = `✅ <strong>Recognized in Local Catalog:</strong> ${rawCode} — ${escHtml(found.name)} (${found.credits} cr)`;
+  } else {
+    const cfg = getChatAiConfig();
+    if (cfg && cfg.provider === 'gemini') {
+      msg = `ℹ️ <em>${rawCode}</em> is not in local preset catalog. Clicking '+ Add to Term' will check Gemini AI for catalog details at ${collegeName}.`;
+    } else {
+      msg = `⚠️ <em>${rawCode}</em> is not in local preset catalog (will add as custom 4-unit course). Save a Gemini key in AI Advisor for live catalog verification.`;
+    }
+  }
+
+  statusEl.style.display = 'block';
+  statusEl.style.color = isGood ? 'var(--green, #34d399)' : '#fbbf24';
+  statusEl.innerHTML = msg;
+}
+
 function renderCustomPlan() {
   const container = document.getElementById('custom-terms-list');
   container.innerHTML = '';
@@ -2002,6 +2214,8 @@ function renderCustomPlan() {
     termEl.className = 'custom-term';
     const credCount = term.courses.reduce((s, c) => s + c.credits, 0);
     const statusClass = term.locked ? 'locked-term' : term.status === 'current' ? 'current-term-card' : '';
+    const savedMsg = termStatusMessages.get(term.id) || '';
+
     termEl.innerHTML = `
       <div class="custom-term-header ${statusClass}">
         <div class="custom-term-title-wrap">
@@ -2014,19 +2228,131 @@ function renderCustomPlan() {
       </div>
       <div class="custom-term-courses" id="custom-courses-${term.id}">
         ${term.courses.length === 0
-          ? '<div class="custom-term-empty">Click a course below to add it to this term</div>'
+          ? '<div class="custom-term-empty">No courses in this term yet. Click a course below or enter a code below.</div>'
           : term.courses.map(c => `
               <div class="custom-course-chip">
                 <span class="custom-chip-code">${c.code}</span>
-                <span class="custom-chip-name">${c.name}</span>
+                <span class="custom-chip-name">${c.name !== c.code ? c.name : ''}</span>
                 <span class="custom-chip-credits">${c.credits} cr</span>
+                <span class="custom-chip-grade" style="font-size:11px;padding:1px 5px;border-radius:4px;background:rgba(99,102,241,0.15);color:var(--primary);font-weight:600;">${c.grade || 'A'}</span>
                 <button class="custom-chip-remove" onclick="removeCourseFromTerm(${term.id},'${c.code}')">✕</button>
               </div>`).join('')}
+      </div>
+      <div style="padding: 10px 14px; background: rgba(255,255,255,0.02); border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 6px;">
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+          <input type="text" id="term-custom-input-${term.id}" placeholder="Course code (e.g. SPRK 001)…" 
+            style="width: 160px; padding: 6px 12px; font-size: 13px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-3); color: var(--text-primary);" 
+            oninput="checkTermCourseStatus(${term.id})"
+            onkeydown="if(event.key==='Enter') addCustomCourseToTerm(${term.id})" />
+          <input type="text" id="term-custom-name-${term.id}" placeholder="Title (optional)" 
+            style="width: 150px; padding: 6px 12px; font-size: 13px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-3); color: var(--text-primary);" 
+            onkeydown="if(event.key==='Enter') addCustomCourseToTerm(${term.id})" />
+          <select id="term-custom-grade-${term.id}" style="padding: 6px 4px; font-size: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-3); color: var(--text-primary);">
+            <option value="A+" >A+</option>
+            <option value="A" selected>A</option>
+            <option value="A-">A-</option>
+            <option value="B+">B+</option>
+            <option value="B" >B</option>
+            <option value="B-">B-</option>
+            <option value="C+">C+</option>
+            <option value="C" >C</option>
+            <option value="C-">C-</option>
+            <option value="D" >D</option>
+            <option value="F" >F</option>
+            <option value="W" >W</option>
+            <option value="IP">IP</option>
+          </select>
+          <button class="btn-ghost" style="padding: 6px 12px; font-size: 12px; white-space: nowrap;" onclick="addCustomCourseToTerm(${term.id})">+ Add to Term</button>
+        </div>
+        <div id="term-status-${term.id}" style="font-size: 11px; line-height: 1.4; display: ${savedMsg ? 'block' : 'none'};">${savedMsg}</div>
       </div>
     `;
     container.appendChild(termEl);
   });
   renderCoursePool(scheduledCodes);
+}
+
+async function addCustomCourseToTerm(termId) {
+  const input = document.getElementById(`term-custom-input-${termId}`);
+  const nameInput = document.getElementById(`term-custom-name-${termId}`);
+  const gradeEl = document.getElementById(`term-custom-grade-${termId}`);
+  const statusEl = document.getElementById(`term-status-${termId}`);
+  if (!input) return;
+  const rawCode = input.value.trim().toUpperCase();
+  if (!rawCode) { input.focus(); return; }
+
+  const term = state.customTerms.find(t => t.id === termId);
+  if (!term) return;
+
+  if (term.courses.some(c => c.code === rawCode)) {
+    input.value = '';
+    return;
+  }
+
+  const userTitle = (nameInput?.value || '').trim();
+  const userGrade = gradeEl ? gradeEl.value : 'A';
+
+  const collegeName = state.selectedCollege ? state.selectedCollege.name : 'University';
+  const majorObj = getActiveMajor();
+  const majorName = majorObj ? majorObj.name : '';
+
+  // 1. Check local catalog first
+  const found = findCourse(majorObj, rawCode);
+
+  let finalName = rawCode;
+  let finalCredits = 4;
+  let statusMessage = '';
+
+  if (found) {
+    // Recognized in local catalog!
+    finalName = userTitle || found.name;
+    finalCredits = found.credits || 4;
+    statusMessage = `✅ <strong>Recognized in Local Catalog:</strong> ${rawCode} — ${escHtml(finalName)} (${finalCredits} cr)`;
+  } else {
+    // Not found in local preset catalog — check if AI API is available
+    const cfg = getChatAiConfig();
+    if (cfg && cfg.provider === 'gemini') {
+      if (statusEl) {
+        statusEl.style.display = 'block';
+        statusEl.style.color = '#fbbf24';
+        statusEl.innerHTML = `⏳ <em>${rawCode}</em> not in local catalog list. Checking Gemini AI for catalog details at ${collegeName}…`;
+      }
+      try {
+        const aiResult = await lookupCourseWithAI(rawCode, collegeName, majorName);
+        if (aiResult && aiResult.name && aiResult.name !== 'Course Info Unavailable') {
+          finalName = userTitle || aiResult.name;
+          finalCredits = aiResult.credits || 4;
+          statusMessage = `✨ <strong>AI Verified Catalog Course:</strong> ${rawCode} — ${escHtml(finalName)} (${finalCredits} cr)`;
+        } else {
+          finalName = userTitle || rawCode;
+          statusMessage = `❌ <strong>AI Catalog Lookup:</strong> <em>${rawCode}</em> was not recognized in ${escHtml(collegeName)}'s official course catalog. <em>(Added as custom ${finalCredits}-unit elective)</em>`;
+        }
+      } catch (err) {
+        finalName = userTitle || rawCode;
+        statusMessage = `⚠️ <strong>AI Connection Error:</strong> Could not verify <em>${rawCode}</em> via Gemini API (${escHtml(err?.message || 'Offline or quota limit')}). Added as custom ${finalCredits}-unit course.`;
+      }
+    } else {
+      // No API key configured
+      finalName = userTitle || rawCode;
+      statusMessage = `ℹ️ <strong>Not in preset catalog:</strong> Added <em>${rawCode}</em> as custom ${finalCredits}-unit course. <em>(Save a Gemini key in AI Advisor tab for live AI catalog verification)</em>`;
+    }
+  }
+
+  const courseObj = {
+    code: rawCode,
+    name: finalName,
+    credits: finalCredits,
+    grade: userGrade
+  };
+
+  term.courses.push(courseObj);
+  termDrafts.set(termId, term.courses);
+  termStatusMessages.set(termId, statusMessage);
+
+  input.value = '';
+  if (nameInput) nameInput.value = '';
+  renderCustomPlan();
+  syncPlannerStateFromTerms();
 }
 
 function renderCoursePool(scheduledCodes) {
@@ -2083,8 +2409,15 @@ const chatInput = document.getElementById('chat-input');
 const advisorStatus = document.getElementById('advisor-status');
 const chatAiStatusText = document.getElementById('chat-ai-status-text');
 const AI_CHAT_TIMEOUT_MS = 12000;
-const AI_TEMPERATURE = 0.4;
-const AI_MAX_OUTPUT_TOKENS = 550;
+const AI_TEMPERATURE = 0.2;
+const AI_MAX_OUTPUT_TOKENS = 1200;
+// Model priority list — tried in order, falls back on 404 (model not found)
+const GEMINI_MODEL_FALLBACKS = [
+  'gemini-3.6-flash',
+  'gemini-3.5-flash',
+  'gemini-2.5-flash',
+  'gemini-1.5-flash'
+];
 const MIN_TYPING_DELAY_MS = 600;
 const MAX_TYPING_JITTER_MS = 400;
 chatInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendChatMessage(); });
@@ -2136,8 +2469,102 @@ function setChatAiStatus(mode, message) {
   chatAiStatusText.textContent = message;
 }
 
+// ── AI health-check + data accuracy summary ───────────────────
+async function checkAiHealth() {
+  const btn  = document.getElementById('gemini-api-key-check');
+  const hint = document.getElementById('api-key-hint');
+  const cfg  = getChatAiConfig();
+
+  console.log('[checkAiHealth] cfg:', cfg);
+
+  // Immediately switch to chat and show a status message — proves the button fired
+  switchTab('chat');
+
+  if (!cfg) {
+    if (hint) { hint.textContent = '⚠️ No API key saved.'; hint.style.color = 'orange'; }
+    appendAssistantMsg('⚠️ <strong>Check AI:</strong> No API key found. Enter your Gemini key and click Save first.');
+    return;
+  }
+
+  if (cfg.provider === 'endpoint') {
+    appendAssistantMsg('ℹ️ <strong>Check AI:</strong> Custom endpoint detected — health check requires a direct Gemini API key.');
+    return;
+  }
+
+  appendAssistantMsg(`🔄 <strong>Check AI:</strong> Trying models: ${GEMINI_MODEL_FALLBACKS.join(' → ')}…`);
+
+  // Update UI to "checking…"
+  if (btn)  { btn.textContent = 'Checking…'; btn.disabled = true; }
+  if (hint) { hint.textContent = 'Testing connection to Gemini API…'; hint.style.color = ''; }
+  setChatAiStatus('fallback', 'AI health check…');
+
+  console.log('[checkAiHealth] Step 1: ping with fallback chain');
+
+  // Step 1: Ping with fallback chain
+  let usedModel = '';
+  try {
+    const { data, model: m } = await callGeminiWithFallback(cfg.apiKey, {
+      contents: [{ role: 'user', parts: [{ text: 'Hello, this is a connection test. Please reply with exactly the word: OK.' }] }],
+      generationConfig: { temperature: AI_TEMPERATURE, maxOutputTokens: 50 }
+    });
+    const pong = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+    console.log(`[checkAiHealth] Ping OK via ${m}:`, pong);
+    if (!pong) {
+      throw Object.assign(new Error('Empty ping response'), { code: 'empty' });
+    }
+    usedModel = m;
+  } catch (err) {
+    const details = classifyAiError(err);
+    console.error('[checkAiHealth] Ping failed:', err);
+    if (hint) { hint.textContent = '❌ Connection failed'; hint.style.color = 'var(--error, #f87171)'; }
+    if (btn)  { btn.textContent = 'Check AI'; btn.disabled = false; }
+    setChatAiStatus('error', 'AI error');
+    appendAssistantMsg(`❌ <strong>Check AI — Connection Failed</strong><br>${escHtml(details.chatMessage)}<br><small>Tried: ${GEMINI_MODEL_FALLBACKS.join(', ')}</small>`);
+    return;
+  }
+
+  // Step 2: API is alive — ask for a data-accuracy summary using the winning model
+  if (hint) { hint.textContent = `✅ Connected via ${usedModel}! Fetching summary…`; hint.style.color = 'var(--success, #4ade80)'; }
+  console.log('[checkAiHealth] Step 2: accuracy summary');
+
+  const college = state.selectedCollege ? state.selectedCollege.name : 'a UC campus';
+  const majorName = state.selectedMajor ? (getActiveMajor()?.name ?? state.selectedMajor) : 'Computer Science';
+  const accuracyPrompt = [
+    `You are reviewing a web app that stores hardcoded ${majorName} major requirements for ${college}.`,
+    'In 60 words or fewer, give an honest accuracy disclaimer: what types of info (course codes, prereqs, units) are likely correct vs. likely to drift from real catalogs, and one tip for students.',
+    'Plain sentences only, no Markdown, no bullet points.'
+  ].join(' ');
+
+  let summaryText = '';
+  try {
+    const { data: data2 } = await callGeminiWithFallback(cfg.apiKey, {
+      contents: [{ role: 'user', parts: [{ text: accuracyPrompt }] }],
+      generationConfig: { temperature: 0.3, maxOutputTokens: 150 }
+    });
+    summaryText = data2?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+    console.log('[checkAiHealth] Summary:', summaryText);
+  } catch (err) {
+    console.warn('[checkAiHealth] Summary fetch failed:', err);
+    summaryText = '(Could not fetch accuracy summary, but the API connection is working.)';
+  }
+
+  // Show result in chat (replace the 🔄 "trying…" message by appending the final result)
+  appendAssistantMsg(
+    `<strong>✅ AI Connection: OK</strong> — via <em>${escHtml(usedModel)}</em><br>` +
+    `<small>Fallback chain: ${GEMINI_MODEL_FALLBACKS.map(m => m === usedModel ? `<strong>${escHtml(m)}</strong>` : `<s>${escHtml(m)}</s>`).join(' → ')}</small><br><br>` +
+    `<strong>📋 Data Accuracy Note (AI-generated):</strong><br>${escHtml(summaryText)}`
+  );
+
+  // Reset button
+  if (btn)  { btn.textContent = 'Check AI'; btn.disabled = false; }
+  if (hint) { hint.innerHTML = `✅ <strong>Key active</strong> — using <em>${escHtml(usedModel)}</em>. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Change key</a>`; hint.style.color = 'var(--success, #4ade80)'; }
+  setChatAiStatus('ready', `AI ready · ${usedModel}`);
+}
+
+
 function getChatAiConfig() {
   const endpoint = String(window.UNIPATH_AI_ENDPOINT || '').trim();
+
   if (endpoint) {
     return {
       provider: 'endpoint',
@@ -2155,7 +2582,7 @@ function getChatAiConfig() {
   return {
     provider: 'gemini',
     apiKey: geminiKey,
-    model: String(window.UNIPATH_GEMINI_MODEL || 'gemini-2.5-flash').trim()
+    model: String(window.UNIPATH_GEMINI_MODEL || GEMINI_MODEL_FALLBACKS[0]).trim()
   };
 }
 
@@ -2189,14 +2616,29 @@ function buildChatPlannerContext() {
 }
 
 function buildAiPrompt(userInput, context) {
-function buildAiPrompt(userInput, context) {
-  return [
+  const lines = [
     'You are UniPath AI Advisor for college course planning.',
     'Give concise, supportive, practical advising guidance.',
-    'CRITICAL: If listing missing courses, only group them by major categories and summarize them. Keep the entire response under 300 words so it never cuts off.', // <-- Add this line
-    // ... rest of prompt lines
-  ].join('\n');
-}}
+    'CRITICAL: Keep the entire response under 300 words so it never cuts off.',
+    'Do not use Markdown formatting. Use plain sentences and line breaks only.',
+  ];
+  if (context) {
+    if (context.selectedCollege) lines.push(`Student's university: ${context.selectedCollege}.`);
+    if (context.selectedMajor)   lines.push(`Major: ${context.selectedMajor}.`);
+    if (context.termSystem)      lines.push(`Term system: ${context.termSystem}.`);
+    if (context.gpa !== null && context.gpa !== undefined) lines.push(`Current GPA: ${context.gpa}.`);
+    if (context.completedCredits) lines.push(`Completed credits: ${context.completedCredits}.`);
+    if (context.remainingCredits !== null && context.remainingCredits !== undefined)
+      lines.push(`Remaining credits: ${context.remainingCredits}.`);
+    if (context.completedCourses?.length)
+      lines.push(`Completed courses: ${context.completedCourses.map(c => c.code).join(', ')}.`);
+    if (context.recommendations?.length)
+      lines.push(`Top recommended next courses: ${context.recommendations.map(r => `${r.code} (${r.name})`).join(', ')}.`);
+  }
+  lines.push(`Student question: ${userInput}`);
+  return lines.join('\n');
+}
+
 
 /**
  * lookupWithAI — sends a structured catalog-lookup query to Gemini and returns
@@ -2217,15 +2659,10 @@ async function lookupWithAI(query, schema = '') {
     schema ? `Expected JSON schema: ${schema}` : ''
   ].filter(Boolean).join('\n');
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`;
   try {
-    const data = await fetchJsonWithTimeout(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.apiKey },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\nQuestion: ${query}` }] }],
-        generationConfig: { temperature: 0.1, maxOutputTokens: 800 }
-      })
+    const { data } = await callGeminiWithFallback(cfg.apiKey, {
+      contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\nQuestion: ${query}` }] }],
+      generationConfig: { temperature: 0.1, maxOutputTokens: 800 }
     });
     const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     // Strip markdown fences if present
@@ -2248,9 +2685,158 @@ async function lookupWithAI(query, schema = '') {
  */
 async function lookupCourseWithAI(courseCode, university, major = '') {
   const majorHint = major ? ` (in the context of the ${major} major)` : '';
-  const query = `What is ${courseCode} at ${university}${majorHint}? Provide: course code, full name, units/credits (as a number), list of prerequisite course codes, and a one-sentence description.`;
-  const schema = '{"code":"string","name":"string","credits":number,"prereqs":["string"],"description":"string"}';
-  return lookupWithAI(query, schema);
+  const query = `What is ${courseCode} at ${university}${majorHint}? Provide: course code, full name, units/credits (as a number), list of prerequisite course codes, a one-sentence description, and any extra university-wide or department requirements (e.g. surveys, forms, special approvals). If no extra requirements, return an empty array.`;
+  const schema = '{"code":"string","name":"string","credits":number,"prereqs":["string"],"description":"string","extra_requirements":["string"]}';
+  
+  const result = await lookupWithAI(query, schema);
+  if (result) {
+    result.extra_requirements = result.extra_requirements || [];
+    return result;
+  }
+  
+  // Graceful fallback if the API fails (e.g., rate limits or no data)
+  return {
+    code: courseCode,
+    name: 'Course Info Unavailable',
+    credits: 0,
+    prereqs: [],
+    description: 'Course catalog details could not be retrieved at this time.',
+    extra_requirements: []
+  };
+}
+
+/**
+ * fetchCourseRequirementsFromAI — uses the Gemini API to fetch the full set
+ * of course requirements for the currently selected university + major.
+ * Displays the results as a human-readable list with prerequisites in the
+ * Roadmap tab, and shows a licensing alert if restrictions are detected.
+ * All raw API data is logged to the console for transparency.
+ */
+async function fetchCourseRequirementsFromAI() {
+  const btn = document.getElementById('ai-fetch-requirements-btn');
+  const statusEl = document.getElementById('ai-fetch-status');
+  const resultsEl = document.getElementById('ai-requirements-results');
+  const resultsBody = document.getElementById('ai-requirements-results-body');
+  const alertEl = document.getElementById('ai-licensing-alert');
+  const alertBody = document.getElementById('ai-licensing-alert-body');
+
+  // --- Guard: college + major must be selected ---
+  if (!state.selectedCollege || !state.selectedMajor) {
+    if (statusEl) statusEl.textContent = '⚠️ Select a college and major first.';
+    console.warn('[AI Requirements] Cannot fetch — no college or major selected.');
+    return;
+  }
+
+  const collegeName = state.selectedCollege.name;
+  const majorObj = getActiveMajor();
+  const majorName = majorObj ? majorObj.name : state.selectedMajor;
+
+  // --- Guard: API key ---
+  const cfg = getChatAiConfig();
+  if (!cfg || cfg.provider !== 'gemini') {
+    if (statusEl) statusEl.textContent = '⚠️ No Gemini API key — save one in the AI Advisor tab.';
+    console.warn('[AI Requirements] No Gemini API key configured.');
+    return;
+  }
+
+  // UI: loading state
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Fetching…'; }
+  if (statusEl) statusEl.textContent = 'Asking AI for course requirements…';
+  if (alertEl) alertEl.style.display = 'none';
+  if (resultsEl) resultsEl.style.display = 'none';
+
+  // --- Build the prompt ---
+  const query = [
+    `List the complete graduation requirements for the ${majorName} major at ${collegeName}.`,
+    'For each required course, provide: course code, course name, number of units/credits, and a list of prerequisite course codes (empty array if none).',
+    'Group courses into categories: "core" (required courses), "electives" (choose-from options), and "general_education".',
+    `Also, list any known data licensing restrictions, terms of use, or API access policies that ${collegeName} places on its course catalog data. If there are no known restrictions, return an empty array.`,
+    'Return ONLY a valid JSON object with this exact shape:',
+    '{ "university": "string", "major": "string", "categories": { "core": [{ "code": "string", "name": "string", "credits": number, "prereqs": ["string"] }], "electives": [{ "code": "string", "name": "string", "credits": number, "prereqs": ["string"] }], "general_education": [{ "code": "string", "name": "string", "credits": number, "prereqs": ["string"] }] }, "licensing_restrictions": ["string"] }',
+  ].join('\n');
+
+  let result = null;
+  try {
+    result = await lookupWithAI(query);
+  } catch (err) {
+    console.error('[AI Requirements] API call failed:', err);
+  }
+
+  // Reset button
+  if (btn) { btn.disabled = false; btn.textContent = '🔍 Fetch Requirements via AI'; }
+
+  // --- Handle failure ---
+  if (!result || !result.categories) {
+    if (statusEl) statusEl.textContent = '❌ AI could not retrieve requirements. Try again.';
+    console.warn('[AI Requirements] Empty or malformed response:', result);
+    return;
+  }
+
+  // --- Console: log the full raw result ---
+  console.log('%c[AI Requirements] Full API response for ' + collegeName + ' — ' + majorName, 'color: #6C63FF; font-weight: bold;');
+  console.log('[AI Requirements] Raw JSON:', JSON.stringify(result, null, 2));
+
+  // --- Licensing restrictions ---
+  const restrictions = result.licensing_restrictions || [];
+  if (restrictions.length > 0) {
+    console.warn('%c[AI Licensing] ⚠️ Restrictions detected for ' + collegeName, 'color: #fbbf24; font-weight: bold;');
+    restrictions.forEach((r, i) => console.warn(`  ${i + 1}. ${r}`));
+
+    if (alertEl && alertBody) {
+      alertBody.innerHTML = '<ul style="margin:0; padding-left: 18px;">' +
+        restrictions.map(r => `<li>${escHtml(r)}</li>`).join('') +
+        '</ul>';
+      alertEl.style.display = 'block';
+    }
+  } else {
+    console.log('[AI Licensing] No licensing restrictions reported for ' + collegeName + '.');
+    if (alertEl) alertEl.style.display = 'none';
+  }
+
+  // --- Build the readable course list ---
+  const categoryLabels = {
+    core: '⭐ Core Required Courses',
+    electives: '🎯 Elective Options',
+    general_education: '📘 General Education'
+  };
+
+  let html = '';
+  for (const [catKey, label] of Object.entries(categoryLabels)) {
+    const courses = result.categories[catKey];
+    if (!courses || !courses.length) continue;
+
+    html += `<div style="margin-bottom: 14px;">`;
+    html += `<div style="font-weight: 600; margin-bottom: 6px;">${label} (${courses.length} courses)</div>`;
+    html += '<ul style="margin: 0; padding-left: 20px;">';
+
+    for (const c of courses) {
+      const code = escHtml(c.code || '???');
+      const name = escHtml(c.name || 'Unknown');
+      const credits = c.credits ?? '?';
+      const prereqs = (c.prereqs || []);
+
+      let prereqText = '';
+      if (prereqs.length > 0) {
+        prereqText = ` — <em>Prereqs: ${prereqs.map(p => escHtml(p)).join(', ')}</em>`;
+      } else {
+        prereqText = ' — <em style="color: var(--green);">No prerequisites</em>';
+      }
+
+      html += `<li><strong>${code}</strong> ${name} (${credits} cr)${prereqText}</li>`;
+
+      // Console: per-course detail
+      console.log(`[AI Requirements] ${catKey.toUpperCase()}: ${c.code} — ${c.name} (${credits} cr) | Prereqs: ${prereqs.length ? prereqs.join(', ') : 'none'}`);
+    }
+
+    html += '</ul></div>';
+  }
+
+  // --- Render into the results box ---
+  if (resultsBody) resultsBody.innerHTML = html;
+  if (resultsEl) resultsEl.style.display = 'block';
+  if (statusEl) statusEl.textContent = `✅ Requirements fetched for ${majorName} at ${collegeName}.`;
+
+  console.log('%c[AI Requirements] ✅ Done — results rendered on Roadmap tab.', 'color: #34d399; font-weight: bold;');
 }
 
 async function fetchJsonWithTimeout(url, options = {}) {
@@ -2292,6 +2878,46 @@ async function fetchJsonWithTimeout(url, options = {}) {
   }
 }
 
+/**
+ * callGeminiWithFallback — tries each model in GEMINI_MODEL_FALLBACKS in order.
+ * Falls back to the next model only on HTTP 404 (model not found/unavailable).
+ * All other errors are re-thrown immediately.
+ *
+ * @param {string} apiKey
+ * @param {object} body      - The generateContent request body (without model in URL)
+ * @returns {Promise<{data: object, model: string}>}
+ */
+async function callGeminiWithFallback(apiKey, body) {
+  // Allow override via window global (e.g. for testing a specific model)
+  const modelList = window.UNIPATH_GEMINI_MODEL
+    ? [String(window.UNIPATH_GEMINI_MODEL).trim()]
+    : GEMINI_MODEL_FALLBACKS;
+
+  let lastErr = null;
+  for (const model of modelList) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    try {
+      const data = await fetchJsonWithTimeout(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify(body)
+      });
+      return { data, model };
+    } catch (err) {
+      // Fall back if model is not found (404) OR if rate limited / quota reached (429)
+      if (err?.code === 'http' && (err?.status === 404 || err?.status === 429)) {
+        const reason = err.status === 404 ? 'not found (404)' : 'rate limited/quota reached (429)';
+        console.warn(`[callGeminiWithFallback] Model "${model}" ${reason}, trying next fallback model…`);
+        lastErr = err;
+        continue;
+      }
+      throw err; // auth/network/timeout — surface immediately
+    }
+  }
+  // All models exhausted
+  throw lastErr || new Error('All Gemini models in fallback list returned 404.');
+}
+
 async function requestAiText(userInput, context, cfg) {
   const prompt = buildAiPrompt(userInput, context);
   if (cfg.provider === 'endpoint') {
@@ -2302,20 +2928,18 @@ async function requestAiText(userInput, context, cfg) {
       headers,
       body: JSON.stringify({ message: userInput, prompt, context })
     });
-    return extractAiTextFromResponse(data, ['reply', 'text', 'message', 'output']);
+    const text = extractAiTextFromResponse(data, ['reply', 'text', 'message', 'output']);
+    return { text, model: 'custom-endpoint' };
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`;
-  const data = await fetchJsonWithTimeout(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.apiKey },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: AI_TEMPERATURE, maxOutputTokens: AI_MAX_OUTPUT_TOKENS }
-    })
+  const { data, model: usedModel } = await callGeminiWithFallback(cfg.apiKey, {
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: { temperature: AI_TEMPERATURE, maxOutputTokens: AI_MAX_OUTPUT_TOKENS }
   });
+  console.log(`[requestAiText] Responded with model: ${usedModel}`);
   const parts = data?.candidates?.[0]?.content?.parts || [];
-  return parts.map(p => p?.text || '').join('\n').trim();
+  const text = parts.map(p => p?.text || '').join('\n').trim();
+  return { text, model: usedModel };
 }
 
 function extractAiTextFromResponse(payload, fields) {
@@ -2345,47 +2969,47 @@ function classifyAiError(err) {
   if (err?.status === 401 || err?.status === 403) {
     return {
       statusMode: 'error',
-      statusText: `AI ${err.status} unauthorized · Planner fallback`,
-      chatMessage: '⚠️ AI request failed: invalid API key or unauthorized access.'
+      statusText: `AI ${err.status} unauthorized · Security/Key error`,
+      chatMessage: '⚠️ Security Error (HTTP ' + err.status + '): Invalid API key or unauthorized access.'
     };
   }
   if (err?.status === 404) {
     return {
       statusMode: 'error',
-      statusText: 'AI 404 not found · Planner fallback',
-      chatMessage: '⚠️ AI request failed: endpoint or model was not found (404).'
+      statusText: 'AI 404 model error · Fallback active',
+      chatMessage: '⚠️ Model Error (HTTP 404): Endpoint or model not found.'
     };
   }
   if (err?.status === 429) {
     return {
       statusMode: 'error',
-      statusText: 'AI 429 rate limited · Planner fallback',
-      chatMessage: '⚠️ AI request failed: rate limit or quota reached (429).'
+      statusText: 'AI 429 rate limited · Quota reached',
+      chatMessage: '⚠️ Quota Error (HTTP 429): Rate limit or quota reached.'
     };
   }
   if (err?.code === 'timeout' || err?.name === 'AbortError') {
     return {
       statusMode: 'error',
-      statusText: 'AI timeout · Planner fallback',
-      chatMessage: '⚠️ AI request timed out. Please try again.'
+      statusText: 'AI timeout · Network error',
+      chatMessage: '⚠️ Network Error: Request timed out.'
     };
   }
   if (err?.code === 'network' || err instanceof TypeError) {
     return {
       statusMode: 'error',
-      statusText: 'AI network error · Planner fallback',
-      chatMessage: '⚠️ AI request failed due to a network error.'
+      statusText: 'AI network error · Connection failed',
+      chatMessage: '⚠️ Network Error: Failed to connect to AI server.'
     };
   }
   return {
     statusMode: 'error',
-    statusText: 'AI unexpected error · Planner fallback',
-    chatMessage: '⚠️ AI request failed due to an unexpected error.'
+    statusText: `AI error: ${err?.message || 'Unknown'}`,
+    chatMessage: `⚠️ AI Error: ${escHtml(err?.message || 'Unknown error')} ${err?.code ? `(Code: ${err.code})` : ''}`
   };
 }
 
 function buildAiFallbackHtml(warningText, fallbackHtml) {
-  return `<p><strong>${escHtml(warningText)}</strong> Using planner fallback.</p>${fallbackHtml}`;
+  return `<p><strong>${escHtml(warningText)}</strong> Using local planner fallback.</p><div style="font-size: 11px; opacity: 0.75; margin-top: 4px;">⚙️ Engine: Local Offline Planner</div><br>${fallbackHtml}`;
 }
 
 async function getAssistantResponseHtml(userInput) {
@@ -2401,25 +3025,15 @@ async function getAssistantResponseHtml(userInput) {
     });
     return buildAiFallbackHtml(details.chatMessage, fallback);
   }
-  setChatAiStatus('ready', 'AI + planner context');
   try {
     const context = buildChatPlannerContext();
-    const aiText = await requestAiText(userInput, context, cfg);
-    if (!aiText) throw new Error('No AI text');
-    return formatAiTextAsHtml(aiText);
+    const { text: aiText, model: usedModel } = await requestAiText(userInput, context, cfg);
+    if (!aiText) throw new Error('No AI text returned');
+    setChatAiStatus('ready', `AI ready · ${usedModel}`);
+    return formatAiTextAsHtml(aiText) + `<br><br><small style="opacity: 0.7; font-size: 11px;">⚡ Model: <strong>${escHtml(usedModel)}</strong></small>`;
   } catch (err) {
     const details = classifyAiError(err);
-    console.warn('AI chat unavailable, using local fallback:', {
-      provider: cfg.provider,
-      model: cfg.model || null,
-      endpoint: cfg.endpoint || null,
-      code: err?.code || null,
-      status: err?.status || null,
-      statusText: err?.statusText || null,
-      message: err?.message || null,
-      responseText: err?.responseText || null,
-      cause: err?.cause || null
-    });
+    console.warn('AI chat unavailable, using local fallback:', err);
     setChatAiStatus(details.statusMode, details.statusText);
     return buildAiFallbackHtml(details.chatMessage, fallback);
   }
@@ -2485,25 +3099,8 @@ function generateChatResponse(input) {
     
     const code = `${dept} ${num}`; 
     
-    // FIX: Scan BOTH the campus-specific catalog AND generic catalog
-    let course = null;
-    const currentCollegeId = state.selectedCollege ? state.selectedCollege.id : null;
-    
-    if (currentCollegeId && typeof UNIVERSITY_MAJORS !== 'undefined' && UNIVERSITY_MAJORS[currentCollegeId]?.[state.selectedMajor]) {
-      const campusMajor = UNIVERSITY_MAJORS[currentCollegeId][state.selectedMajor];
-      for (const cat of Object.values(campusMajor.categories)) {
-        const found = cat.courses.find(c => c.code === code);
-        if (found) { course = found; break; }
-      }
-    }
-    
-    // Fall back to generic major catalog if still not found
-    if (!course && major) {
-      for (const cat of Object.values(major.categories)) {
-        const found = cat.courses.find(c => c.code === code);
-        if (found) { course = found; break; }
-      }
-    }
+    // Scan active major, all university majors, and global catalog
+    const course = findCourse(getActiveMajor(), code);
     
     if (!course) {
       return `<strong>${code}</strong> isn't explicitly found in your active curriculum catalog list. Verify the active selection in your Requirements panel.`;
@@ -2542,10 +3139,41 @@ function getAllCourseCodes(major) {
   return codes;
 }
 function findCourse(major, code) {
-  for (const cat of Object.values(major.categories)) {
-    const found = cat.courses.find(c => c.code === code);
-    if (found) return found;
+  if (!code) return null;
+  // 1. Check passed active major
+  if (major && major.categories) {
+    for (const cat of Object.values(major.categories)) {
+      const found = cat.courses?.find(c => c.code === code);
+      if (found) return found;
+    }
   }
+
+  const currentCollegeId = state.selectedCollege?.id;
+
+  // 2. Scan all majors for the active university
+  if (currentCollegeId && typeof UNIVERSITY_MAJORS !== 'undefined' && UNIVERSITY_MAJORS[currentCollegeId]) {
+    for (const majorObj of Object.values(UNIVERSITY_MAJORS[currentCollegeId])) {
+      if (majorObj?.categories) {
+        for (const cat of Object.values(majorObj.categories)) {
+          const found = cat.courses?.find(c => c.code === code);
+          if (found) return found;
+        }
+      }
+    }
+  }
+
+  // 3. Scan all generic majors in MAJORS_DATA
+  if (typeof MAJORS_DATA !== 'undefined') {
+    for (const majorObj of Object.values(MAJORS_DATA)) {
+      if (majorObj?.categories) {
+        for (const cat of Object.values(majorObj.categories)) {
+          const found = cat.courses?.find(c => c.code === code);
+          if (found) return found;
+        }
+      }
+    }
+  }
+
   return null;
 }
 
@@ -2580,7 +3208,9 @@ Object.assign(window, {
 
   // Req tabs / course management
   switchReqTab,
+  toggleCustomCourseFields,
   addCourse,
+  addQuickCustomCourse,
   removeCourse,
 
   // Recommendations
@@ -2597,6 +3227,8 @@ Object.assign(window, {
   editTermCourse,
   addCustomTerm,
   removeCustomTerm,
+  checkTermCourseStatus,
+  addCustomCourseToTerm,
   removeCourseFromTerm,
 
   // Roadmap
@@ -2618,6 +3250,7 @@ Object.assign(window, {
   // AI course/university lookup
   lookupWithAI,
   lookupCourseWithAI,
+  fetchCourseRequirementsFromAI,
 });
 
 // Initialise API key panel after DOM is ready

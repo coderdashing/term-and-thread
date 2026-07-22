@@ -192,10 +192,23 @@
         <div class="add-course-form">
           <div class="form-row">
             <div class="form-group">
-              <label for="course-select">Course</label>
-              <select id="course-select">
-                <option value="">— Select a course —</option>
+              <label for="course-select">Catalog Course</label>
+              <select id="course-select" onchange="toggleCustomCourseFields(this.value)">
+                <option value="">— Select from catalog —</option>
+                <option value="__custom__">✏️ Custom Course Code (e.g. SPRK 001)…</option>
               </select>
+            </div>
+            <div class="form-group" id="custom-course-code-group" style="display:none">
+              <label for="custom-course-code-input">Course Code</label>
+              <input type="text" id="custom-course-code-input" placeholder="e.g. SPRK 001, WRI 010" autocomplete="off" style="width: 140px; padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-3); color: var(--text-primary);" />
+            </div>
+            <div class="form-group" id="custom-course-name-group" style="display:none">
+              <label for="custom-course-name-input">Course Title (Optional)</label>
+              <input type="text" id="custom-course-name-input" placeholder="e.g. Spark Seminar" autocomplete="off" style="width: 180px; padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-3); color: var(--text-primary);" />
+            </div>
+            <div class="form-group" id="custom-course-units-group" style="display:none">
+              <label for="custom-course-units-input">Units</label>
+              <input type="number" id="custom-course-units-input" value="4" min="1" max="12" style="width: 70px; padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-3); color: var(--text-primary);" />
             </div>
             <div class="form-group grade-group">
               <label for="grade-select">Grade</label>
@@ -217,6 +230,34 @@
             </div>
             <button class="btn-primary" onclick="addCourse()">+ Add Course</button>
           </div>
+
+          <!-- Direct Quick-Add Bar for Non-Major/Custom Courses -->
+          <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <span style="font-size: 13px; color: var(--text-secondary); font-weight: 500;">Or Quick Add Non-Major Course:</span>
+            <input type="text" id="quick-custom-code-input" placeholder="Course Code (e.g. SPRK 001, WRI 010)" 
+              style="width: 220px; padding: 8px 12px; font-size: 13px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-3); color: var(--text-primary);" 
+              onkeydown="if(event.key==='Enter') addQuickCustomCourse()" />
+            <input type="text" id="quick-custom-name-input" placeholder="Title (Optional)" 
+              style="width: 180px; padding: 8px 12px; font-size: 13px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-3); color: var(--text-primary);" 
+              onkeydown="if(event.key==='Enter') addQuickCustomCourse()" />
+            <select id="quick-custom-grade-select" style="padding: 8px 6px; font-size: 13px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-3); color: var(--text-primary);">
+              <option value="A+" >A+</option>
+              <option value="A" selected>A</option>
+              <option value="A-">A-</option>
+              <option value="B+">B+</option>
+              <option value="B" >B</option>
+              <option value="B-">B-</option>
+              <option value="C+">C+</option>
+              <option value="C" >C</option>
+              <option value="C-">C-</option>
+              <option value="D" >D</option>
+              <option value="F" >F</option>
+              <option value="W" >W</option>
+              <option value="IP">In Progress</option>
+            </select>
+            <button class="btn-ghost" style="padding: 8px 14px; font-size: 13px;" onclick="addQuickCustomCourse()">+ Add to Completed</button>
+          </div>
+          <div id="quick-custom-status" style="margin-top: 8px; font-size: 12px; line-height: 1.4; display: none;"></div>
         </div>
         <div class="taken-list" id="taken-list">
           <div class="empty-state" id="taken-empty">
@@ -313,6 +354,27 @@
         <div class="card-header">
           <h2 class="card-title">📍 My Roadmap</h2>
           <p class="card-subtitle" id="roadmap-subtitle">Prerequisite-aware recommendations based on your completed courses and grades.</p>
+        </div>
+
+        <!-- AI Requirements Fetch -->
+        <div style="margin: 12px 0;">
+          <button class="btn-primary" id="ai-fetch-requirements-btn" onclick="fetchCourseRequirementsFromAI()" title="Use AI to look up the official course requirements for your selected university and major">
+            🔍 Fetch Requirements via AI
+          </button>
+          <span id="ai-fetch-status" style="margin-left: 10px; font-size: 13px; color: var(--text-secondary);"></span>
+        </div>
+
+        <!-- AI Licensing Restrictions Alert (hidden by default) -->
+        <div id="ai-licensing-alert" style="display: none; background: rgba(251, 191, 36, 0.15); border: 1px solid #fbbf24; border-radius: 10px; padding: 14px 18px; margin-bottom: 14px;">
+          <div style="font-weight: 600; margin-bottom: 6px;">⚠️ University Data Licensing Notice</div>
+          <div id="ai-licensing-alert-body" style="font-size: 13px; line-height: 1.5;"></div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">This notice is AI-generated and may not be legally authoritative. Always check your university's official policies.</div>
+        </div>
+
+        <!-- AI Requirements Results (hidden by default) -->
+        <div id="ai-requirements-results" style="display: none; background: var(--surface-3); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 14px;">
+          <div style="font-weight: 600; margin-bottom: 10px;">📋 AI-Fetched Course Requirements</div>
+          <div id="ai-requirements-results-body" style="font-size: 13px; line-height: 1.6;"></div>
         </div>
 
         <!-- Mode toggle (hidden until recommendations are generated) -->
@@ -412,6 +474,7 @@
               <input type="password" id="gemini-api-key-input" class="api-key-input"
                 placeholder="AIza…" autocomplete="off" spellcheck="false" />
               <button class="api-key-save-btn" id="gemini-api-key-save" onclick="saveGeminiKey()">Save</button>
+              <button class="api-key-save-btn" id="gemini-api-key-check" onclick="checkAiHealth()" title="Test API connection and get a data accuracy summary" style="background:var(--accent2,#7c3aed);">Check AI</button>
             </div>
             <p class="api-key-hint" id="api-key-hint">Enter your <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> key to enable live AI responses.</p>
           </div>
@@ -448,7 +511,7 @@
   </main>
 
   <script src="data.js"></script>
-<script src="app.js" type="module"></script>
+<script src="app.js"></script>
 
 </body>
 </html>
