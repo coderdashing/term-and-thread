@@ -1,0 +1,2 @@
+./litellm_cache.sqlite/cache.db
+./.pdd/core_dumps/*.*

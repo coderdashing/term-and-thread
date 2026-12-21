@@ -3573,7 +3573,7 @@ function initApiKeyPanel() {
   const input = document.getElementById('gemini-api-key-input');
   const hint  = document.getElementById('api-key-hint');
   if (!input || !hint) return;
-  const saved = localStorage.getItem('UNIPATH_GEMINI_API_KEY') || '';
+  const saved = localStorage.getItem('GEMINI_API_KEY') || '';
   if (saved) {
     input.value = saved;
     hint.innerHTML = '✅ <strong>Key active.</strong> AI responses enabled. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Change key</a>';
@@ -3589,13 +3589,13 @@ function saveGeminiKey() {
   if (!input) return;
   const key = input.value.trim();
   if (!key) {
-    localStorage.removeItem('UNIPATH_GEMINI_API_KEY');
+    localStorage.removeItem('GEMINI_API_KEY');
     hint.innerHTML = 'Key cleared. Enter a new <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> key to enable AI.';
     hint.style.color = '';
     setChatAiStatus('fallback', 'Planner fallback');
     return;
   }
-  localStorage.setItem('UNIPATH_GEMINI_API_KEY', key);
+  localStorage.setItem('GEMINI_API_KEY', key);
   hint.innerHTML = '✅ <strong>Key saved!</strong> AI responses are now enabled.';
   hint.style.color = 'var(--success, #4ade80)';
   if (btn) { btn.textContent = 'Saved ✓'; setTimeout(() => { btn.textContent = 'Save'; }, 1800); }
@@ -3705,26 +3705,26 @@ async function checkAiHealth() {
 
 
 function getChatAiConfig() {
-  const endpoint = String(window.UNIPATH_AI_ENDPOINT || '').trim();
+  const endpoint = String(window.AI_ENDPOINT || '').trim();
 
   if (endpoint) {
     return {
       provider: 'endpoint',
       endpoint,
-      apiKey: String(window.UNIPATH_AI_ENDPOINT_API_KEY || '').trim()
+      apiKey: String(window.AI_ENDPOINT_API_KEY || '').trim()
     };
   }
   const geminiKey = String(
-    window.UNIPATH_GEMINI_API_KEY ||
+    window.GEMINI_API_KEY ||
     window.GOOGLE_API_KEY ||
-    localStorage.getItem('UNIPATH_GEMINI_API_KEY') ||
+    localStorage.getItem('GEMINI_API_KEY') ||
     ''
   ).trim();
   if (!geminiKey) return null;
   return {
     provider: 'gemini',
     apiKey: geminiKey,
-    model: String(window.UNIPATH_GEMINI_MODEL || GEMINI_MODEL_FALLBACKS[0]).trim()
+    model: String(window.GEMINI_MODEL || GEMINI_MODEL_FALLBACKS[0]).trim()
   };
 }
 
@@ -3772,7 +3772,7 @@ function buildChatPlannerContext() {
 
 function buildAiPrompt(userInput, context) {
   const lines = [
-    'You are UniPath AI Advisor for college course planning.',
+    'You are AI Advisor for college course planning.',
     'Give concise, supportive, practical advising guidance.',
     'CRITICAL: Keep the entire response under 300 words so it never cuts off.',
     'Do not use Markdown formatting. Use plain sentences and line breaks only.',
@@ -4136,8 +4136,8 @@ async function fetchJsonWithTimeout(url, options = {}, timeoutMs = AI_CHAT_TIMEO
 async function callGeminiWithFallback(apiKey, body, preferredModel = '', timeoutMs = AI_CHAT_TIMEOUT_MS) {
   const effectivePreferred = preferredModel || lastWorkingGeminiModel;
   // Allow override via window global (e.g. for testing a specific model)
-  const modelList = window.UNIPATH_GEMINI_MODEL
-    ? [String(window.UNIPATH_GEMINI_MODEL).trim()]
+  const modelList = window.GEMINI_MODEL
+    ? [String(window.GEMINI_MODEL).trim()]
     : effectivePreferred
       ? [effectivePreferred, ...GEMINI_MODEL_FALLBACKS.filter(m => m !== effectivePreferred)]
       : GEMINI_MODEL_FALLBACKS;

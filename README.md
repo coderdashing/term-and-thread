@@ -1,1 +1,6 @@
-# course-recommender
+# Term & Thread
+## Disclaimer & Credits
+Term & Thread is an independent, unofficial project not affiliated with or endorsed by any listed university. Course data is provided for planning reference only—always verify requirements with your official university catalog and academic advisor.
+## Credits & AI Attribution
+This project was directed and prompted by the author, with Antigravity's ChatGPT, Gemini, and Claude models used for code design, implementation, and onscreen UI text. All code and behavior were reviewed by the author, and runtime AI features use the Google Gemini API (BYOK) or LLM API.
+MIT © 2026 Dasarathi Narayanan. See [LICENSE](LICENSE) in repository on [GitHub](https://github.com/coderdashing/term-and-thread).
