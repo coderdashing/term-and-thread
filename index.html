@@ -125,16 +125,16 @@
         </div>
       </div>
 
-      <!-- Step 2: Term Recommender -->
+      <!-- Step 2: Plan Starting Term -->
       <div class="card step-card hidden" id="step-term-recommender">
         <div class="card-header">
           <div class="step-badge">Step 2</div>
-          <h2 class="card-title">Select a Term</h2>
-          <p class="card-subtitle">Choose the academic term you want to plan or enter courses for.</p>
+          <h2 class="card-title">Plan Starting Term</h2>
+          <p class="card-subtitle">Defaults to your current term. Choose the current or upcoming term to build your course plan from.</p>
         </div>
         <div class="term-dropdown-wrap">
-          <select id="term-recommender-select" onchange="selectRecommenderTerm(this.value)" class="term-recommender-select">
-            <option value="">— Select a term —</option>
+          <select id="term-recommender-select" onchange="setPlanStartTerm(this.value)" class="term-recommender-select">
+            <option value="">— Select a starting term —</option>
           </select>
         </div>
       </div>
@@ -167,6 +167,7 @@
           <div class="step-badge">Step 4</div>
           <h2 class="card-title">Graduation Requirements</h2>
           <p class="card-subtitle">Overview of courses required for your degree.</p>
+          <div id="req-catalog-source" class="ai-catalog-badge" style="display:none"></div>
         </div>
         <div class="req-tabs">
           <button class="req-tab-btn active" data-req="core" onclick="switchReqTab('core')">Core Courses</button>
@@ -210,6 +211,12 @@
               <label for="custom-course-units-input">Units</label>
               <input type="number" id="custom-course-units-input" value="4" min="1" max="12" style="width: 70px; padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-3); color: var(--text-primary);" />
             </div>
+            <div class="form-group">
+              <label for="taken-term-select">Term Taken</label>
+              <select id="taken-term-select" onchange="setLoggingTerm(this.value)">
+                <option value="">— Current Term —</option>
+              </select>
+            </div>
             <div class="form-group grade-group">
               <label for="grade-select">Grade</label>
               <select id="grade-select">
@@ -230,6 +237,7 @@
             </div>
             <button class="btn-primary" onclick="addCourse()">+ Add Course</button>
           </div>
+          <p id="taken-term-hint" class="taken-term-hint"></p>
 
           <!-- Direct Quick-Add Bar for Non-Major/Custom Courses -->
           <div style="margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
@@ -285,6 +293,10 @@
               <p class="card-subtitle" id="sem-plan-subtitle">View your suggested course schedule and customize upcoming terms.</p>
             </div>
             <div class="sem-controls" id="sem-controls" style="display:none">
+              <label class="plan-start-control" for="sem-plan-start-select">
+                <span>Plan from:</span>
+                <select id="sem-plan-start-select" class="plan-start-select" onchange="setPlanStartTerm(this.value)"></select>
+              </label>
               <div class="sem-view-toggle">
                 <button class="seg-btn active" data-view="suggested" onclick="setSemView('suggested', this)">Suggested</button>
                 <button class="seg-btn" data-view="custom" onclick="setSemView('custom', this)">My Plan</button>
@@ -309,6 +321,7 @@
             <span class="sem-legend-item"><span class="sem-dot pending"></span>Upcoming</span>
             <span class="sem-legend-item"><span class="sem-dot retake"></span>Needs Retake</span>
           </div>
+          <div id="sem-past-toggle-wrap" style="display:none; margin-bottom:14px;"></div>
           <div class="sem-timeline" id="sem-timeline"></div>
         </div>
 
@@ -316,11 +329,21 @@
         <div id="sem-custom-view" style="display:none">
           <div class="custom-plan-header">
             <p class="custom-plan-desc">Plan your own upcoming <span id="custom-term-label">semesters</span>. Add courses from the available pool to each term.</p>
-            <button class="btn-ghost" onclick="addCustomTerm()" id="add-term-btn">+ Add Term</button>
+            <div class="custom-plan-actions">
+              <button class="btn-primary" style="padding:8px 14px;font-size:13px;" onclick="autoFillCustomPlanFromStartTerm()">✨ Auto-fill from Plan Start</button>
+              <button class="btn-ghost" onclick="addCustomTerm()" id="add-term-btn">+ Add Term</button>
+              <button class="btn-ghost" onclick="addCustomTerm({ summer: true })" id="add-summer-btn" style="display:none">+ Add Summer</button>
+            </div>
           </div>
           <div id="custom-terms-list"></div>
           <div class="available-pool-section">
-            <div class="pool-title">Available Courses <span class="pool-count" id="pool-count">0</span></div>
+            <div class="pool-header-row">
+              <div class="pool-title">Available Courses <span class="pool-count" id="pool-count">0</span></div>
+              <label class="plan-start-control" for="pool-target-term">
+                <span>Add clicked course to:</span>
+                <select id="pool-target-term" class="plan-start-select" onchange="selectCustomTargetTerm(this.value)"></select>
+              </label>
+            </div>
             <div class="pool-grid" id="course-pool"></div>
           </div>
         </div>
@@ -360,6 +383,9 @@
         <div style="margin: 12px 0;">
           <button class="btn-primary" id="ai-fetch-requirements-btn" onclick="fetchCourseRequirementsFromAI()" title="Use AI to look up the official course requirements for your selected university and major">
             🔍 Fetch Requirements via AI
+          </button>
+          <button class="btn-ghost" id="ai-reset-catalog-btn" onclick="resetAiRequirementsCatalog()" style="display:none; margin-left: 8px; padding: 8px 12px; font-size: 13px;">
+            ↩ Reset to Built-in Catalog
           </button>
           <span id="ai-fetch-status" style="margin-left: 10px; font-size: 13px; color: var(--text-secondary);"></span>
         </div>
@@ -426,6 +452,10 @@
                 <div class="futurerecs-intro-title">Term-by-Term Schedule</div>
                 <div class="futurerecs-intro-desc">Future terms filled with your <strong>My Plan</strong> courses first, then smart recommendations for remaining credits.</div>
               </div>
+              <label class="plan-start-control" for="roadmap-plan-start-select" style="margin-left:auto;">
+                <span>Plan from:</span>
+                <select id="roadmap-plan-start-select" class="plan-start-select" onchange="setPlanStartTerm(this.value)"></select>
+              </label>
             </div>
             <div class="futurerecs-summary-strip" id="roadmap-termschedule-summary" style="display:none"></div>
           </div>

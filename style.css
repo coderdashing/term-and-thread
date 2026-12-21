@@ -888,3 +888,98 @@ select:focus, input[type="text"]:focus { border-color: var(--primary); box-shado
   padding: 32px 20px;
   color: var(--text-secondary);
 }
+
+/* ===== PLAN START CONTROLS & TERM LOGGING ===== */
+.sem-controls { flex-wrap: wrap; }
+.plan-start-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.plan-start-select {
+  padding: 7px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface-3);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+}
+.plan-start-select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--glow);
+}
+.taken-term-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.custom-plan-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pool-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.custom-term.active-target-term {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--glow);
+}
+.planner-term-chip.current {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.priority-tag-inprogress {
+  background: rgba(251, 191, 36, 0.15);
+  color: var(--yellow);
+}
+.custom-chip-grade.planned {
+  background: rgba(148, 163, 184, 0.15);
+  color: var(--text-secondary);
+}
+.sem-past-toggle-btn {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.ai-catalog-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(108, 99, 255, 0.35);
+  background: rgba(108, 99, 255, 0.14);
+  color: var(--primary-light);
+  font-size: 12px;
+  font-weight: 500;
+}
+.ai-catalog-reset-link {
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+.ai-catalog-reset-link:hover {
+  color: var(--text-primary);
+}
