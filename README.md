@@ -1,4 +1,5 @@
 # Term & Thread
+This is an online course recommender using the Gemini API to translate natural language requests into prerequisite-aware, conflict-free schedule recommendations.
 ## Disclaimer & Credits
 Term & Thread is an independent, unofficial project not affiliated with or endorsed by any listed university. Course data is provided for planning reference only—always verify requirements with your official university catalog and academic advisor.
 ## Credits & AI Attribution
