@@ -41,6 +41,48 @@ function escHtml(str) {
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
+let _lastAlertText = '';
+let _lastAlertTime = 0;
+
+function showUserAlert(message, type = 'warning', durationMs = 4500) {
+  if (!message) return;
+  const now = Date.now();
+  if (message === _lastAlertText && now - _lastAlertTime < 1500) return;
+  _lastAlertText = message;
+  _lastAlertTime = now;
+
+  let container = document.getElementById('app-alert-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'app-alert-container';
+    container.className = 'app-alert-container';
+    container.setAttribute('role', 'status');
+    container.setAttribute('aria-live', 'polite');
+    document.body.appendChild(container);
+  }
+
+  const icons = { warning: '⚠️', error: '❌', info: 'ℹ️' };
+  const toast = document.createElement('div');
+  toast.className = `app-alert app-alert--${type}`;
+  toast.innerHTML =
+    `<span class="app-alert-icon" aria-hidden="true">${icons[type] || '⚠️'}</span>` +
+    `<span class="app-alert-msg">${escHtml(message)}</span>` +
+    `<button type="button" class="app-alert-close" aria-label="Dismiss alert">×</button>`;
+
+  const dismiss = () => { if (toast.parentNode) toast.remove(); };
+  toast.querySelector('.app-alert-close')?.addEventListener('click', dismiss);
+  container.appendChild(toast);
+
+  // Keep at most 3 stacked alerts visible at once
+  while (container.children.length > 3) {
+    container.firstElementChild?.remove();
+  }
+
+  if (durationMs > 0) {
+    setTimeout(dismiss, durationMs);
+  }
+}
+
 function formatDateInput(date) {
   const d = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(d.getTime())) return '';
@@ -908,8 +950,13 @@ function setSelectedPlannerTerm(termKey) {
 }
 
 function updatePlannerStartYear(value) {
-  const parsed = parseInt(value, 10);
-  state.plannerStartYear = Number.isFinite(parsed) ? String(parsed) : '';
+  const trimmed = String(value ?? '').trim();
+  const parsed = parseInt(trimmed, 10);
+  if (trimmed && (!Number.isFinite(parsed) || parsed < PLANNER_YEAR_MIN || parsed > PLANNER_YEAR_MAX)) {
+    showUserAlert(`Enter a valid start year between ${PLANNER_YEAR_MIN} and ${PLANNER_YEAR_MAX}.`, 'warning');
+    return;
+  }
+  state.plannerStartYear = trimmed && Number.isFinite(parsed) ? String(parsed) : '';
   state.selectedTermKey = null;
   state.selectedTerm = null;
   state.selectedTermYear = null;
@@ -1458,7 +1505,11 @@ function populateCourseSelect() {
 function addCourse() {
   const sel = document.getElementById('course-select');
   const gradeEl = document.getElementById('grade-select');
-  if (!sel || !sel.value) { sel?.focus(); return; }
+  if (!sel || !sel.value) {
+    showUserAlert('Select a course from the dropdown before clicking Add.', 'warning');
+    sel?.focus();
+    return;
+  }
 
   let code = '';
   let name = '';
@@ -1470,9 +1521,19 @@ function addCourse() {
     const unitsInput = document.getElementById('custom-course-units-input');
     
     code = (codeInput?.value || '').trim().toUpperCase();
-    if (!code) { codeInput?.focus(); return; }
+    if (!code) {
+      showUserAlert('Enter a course code (e.g., CS 101) before adding a custom course.', 'warning');
+      codeInput?.focus();
+      return;
+    }
     name = (nameInput?.value || '').trim() || code;
-    credits = parseInt(unitsInput?.value || '4', 10) || 4;
+    const parsedUnits = parseInt(unitsInput?.value || '4', 10);
+    if (!Number.isFinite(parsedUnits) || parsedUnits < 1 || parsedUnits > 20) {
+      showUserAlert('Course units must be between 1 and 20 — defaulted to 4 units.', 'warning');
+      credits = 4;
+    } else {
+      credits = parsedUnits;
+    }
     
     // Clear custom input fields
     if (codeInput) codeInput.value = '';
@@ -1515,7 +1576,11 @@ async function addQuickCustomCourse() {
   if (!codeInput) return;
 
   const rawCode = codeInput.value.trim().toUpperCase();
-  if (!rawCode) { codeInput.focus(); return; }
+  if (!rawCode) {
+    showUserAlert('Enter a course code (e.g., MATH 20A) before adding.', 'warning');
+    codeInput.focus();
+    return;
+  }
 
   const collegeName = state.selectedCollege ? state.selectedCollege.name : 'University';
   const majorObj = getActiveMajor();
@@ -1813,7 +1878,16 @@ function computeRecommendationsList() {
 }
 
 function generateRecommendations() {
-  if (!state.selectedMajor) return;
+  if (!state.selectedCollege) {
+    showUserAlert('Select a college and major in Course Planner first to get course recommendations.', 'warning');
+    switchTab('planner');
+    return;
+  }
+  if (!state.selectedMajor) {
+    showUserAlert('Select a major in Course Planner first to get course recommendations.', 'warning');
+    switchTab('planner');
+    return;
+  }
   state.recommendations = computeRecommendationsList();
   // Reset to basic mode each time recommendations are regenerated
   state.roadmapMode = 'basic';
@@ -2895,7 +2969,10 @@ function selectCustomTargetTerm(termIdVal) {
 }
 
 function addCustomTerm({ summer = false } = {}) {
-  if (!state.selectedCollege) return;
+  if (!state.selectedCollege) {
+    showUserAlert('Select a college in Course Planner first before adding terms.', 'warning');
+    return;
+  }
   const col = state.selectedCollege;
   let nextTerm = null;
 
@@ -2917,6 +2994,7 @@ function addCustomTerm({ summer = false } = {}) {
   if (!nextTerm) return;
   const existing = state.customTerms.find(t => t.termKey === nextTerm.key);
   if (existing) {
+    showUserAlert(`${existing.name} is already in your plan — selected it for you.`, 'info');
     state.activeCustomTermId = existing.id;
     renderCustomPlan();
     return;
@@ -2937,10 +3015,16 @@ function addCustomTerm({ summer = false } = {}) {
 }
 
 function autoFillCustomPlanFromStartTerm() {
-  if (!state.selectedCollege || !state.selectedMajor) return;
+  if (!state.selectedCollege || !state.selectedMajor) {
+    showUserAlert('Select a college and major in Course Planner first to auto-fill your plan.', 'warning');
+    return;
+  }
   const { terms } = generateFutureRecsTimeline({ ignoreCustomPlan: true });
   const filled = terms.filter(t => t.courses.length > 0);
-  if (!filled.length) return;
+  if (!filled.length) {
+    showUserAlert('All major requirements are already completed or scheduled — nothing left to auto-fill.', 'info');
+    return;
+  }
 
   _customTermCounter = 0;
   state.customTerms = filled.map(t => ({
@@ -2978,7 +3062,10 @@ function addCourseToTerm(termId, code) {
   const major = getActiveMajor();
   const course = findCourse(major, code);
   if (!course) return;
-  if (term.courses.some(c => c.code === code)) return;
+  if (term.courses.some(c => c.code === code)) {
+    showUserAlert(`${code} is already added to ${term.name}.`, 'info');
+    return;
+  }
   term.courses.push({ code: course.code, name: course.name, credits: course.credits, grade: 'Planned' });
   termDrafts.set(termId, term.courses);
   renderCustomPlan();
@@ -3122,12 +3209,17 @@ async function addCustomCourseToTerm(termId) {
   const statusEl = document.getElementById(`term-status-${termId}`);
   if (!input) return;
   const rawCode = input.value.trim().toUpperCase();
-  if (!rawCode) { input.focus(); return; }
+  if (!rawCode) {
+    showUserAlert('Enter a course code before adding it to this term.', 'warning');
+    input.focus();
+    return;
+  }
 
   const term = state.customTerms.find(t => t.id === termId);
   if (!term) return;
 
   if (term.courses.some(c => c.code === rawCode)) {
+    showUserAlert(`${rawCode} is already in ${term.name}.`, 'info');
     input.value = '';
     return;
   }
@@ -3588,14 +3680,20 @@ function saveGeminiKey() {
   const btn   = document.getElementById('gemini-api-key-save');
   if (!input) return;
   const key = input.value.trim();
-  if (!key) {
-    localStorage.removeItem('GEMINI_API_KEY');
-    hint.innerHTML = 'Key cleared. Enter a new <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> key to enable AI.';
-    hint.style.color = '';
-    setChatAiStatus('fallback', 'Planner fallback');
+  try {
+    if (!key) {
+      localStorage.removeItem('GEMINI_API_KEY');
+      hint.innerHTML = 'Key cleared. Enter a new <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> key to enable AI.';
+      hint.style.color = '';
+      setChatAiStatus('fallback', 'Planner fallback');
+      showUserAlert('Gemini API key cleared.', 'info');
+      return;
+    }
+    localStorage.setItem('GEMINI_API_KEY', key);
+  } catch (err) {
+    showUserAlert('Browser storage is blocked in this window — your API key could not be saved locally.', 'error');
     return;
   }
-  localStorage.setItem('GEMINI_API_KEY', key);
   hint.innerHTML = '✅ <strong>Key saved!</strong> AI responses are now enabled.';
   hint.style.color = 'var(--success, #4ade80)';
   if (btn) { btn.textContent = 'Saved ✓'; setTimeout(() => { btn.textContent = 'Save'; }, 1800); }
@@ -3934,6 +4032,7 @@ async function fetchCourseRequirementsFromAI() {
   // --- Guard: college + major must be selected ---
   if (!state.selectedCollege || !state.selectedMajor) {
     if (statusEl) statusEl.textContent = '⚠️ Select a college and major first.';
+    showUserAlert('Select a college and major first before fetching AI course requirements.', 'warning');
     console.warn('[AI Requirements] Cannot fetch — no college or major selected.');
     return;
   }
@@ -3948,6 +4047,7 @@ async function fetchCourseRequirementsFromAI() {
   const cfg = getChatAiConfig();
   if (!cfg || cfg.provider !== 'gemini') {
     if (statusEl) statusEl.textContent = '⚠️ No Gemini API key — save one in the AI Advisor tab.';
+    showUserAlert('Save a Gemini API key in the AI Advisor tab first to fetch requirements with AI.', 'warning');
     console.warn('[AI Requirements] No Gemini API key configured.');
     return;
   }
@@ -4320,7 +4420,11 @@ async function getAssistantResponseHtml(userInput) {
 
 async function sendChatMessage() {
   const raw = chatInput.value.trim();
-  if (!raw) return;
+  if (!raw) {
+    showUserAlert('Type a question for the AI Advisor before sending.', 'warning');
+    chatInput?.focus();
+    return;
+  }
   chatInput.value = '';
   appendUserMsg(raw);
   showTyping();
@@ -4587,6 +4691,9 @@ Object.assign(window, {
   lookupCourseWithAI,
   fetchCourseRequirementsFromAI,
   resetAiRequirementsCatalog,
+
+  // User alerts
+  showUserAlert,
 });
 
 // Initialise API key panel after DOM is ready
