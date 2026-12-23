@@ -479,12 +479,11 @@
           </div>
           <div class="chat-api-panel" id="chat-api-panel">
             <p class="topics-label">Gemini API Key</p>
-            <div class="api-key-row">
-              <input type="password" id="gemini-api-key-input" class="api-key-input"
+            <form class="api-key-row" onsubmit="event.preventDefault(); saveGeminiKey();">              <input type="password" id="gemini-api-key-input" class="api-key-input"
                 placeholder="AIza…" autocomplete="off" spellcheck="false" />
-              <button class="api-key-save-btn" id="gemini-api-key-save" onclick="saveGeminiKey()">Save</button>
-              <button class="api-key-save-btn" id="gemini-api-key-check" onclick="checkAiHealth()" title="Test API connection and get a data accuracy summary" style="background:var(--accent2,#7c3aed);">Check AI</button>
-            </div>
+              <button class="api-key-save-btn" type="submit" id="gemini-api-key-save" >Save</button>
+              <button class="api-key-save-btn" type="button" id="gemini-api-key-check" onclick="checkAiHealth()" title="Test API connection and get a data accuracy summary" style="background:var(--accent2,#7c3aed);">Check AI</button>
+            </form>
             <p class="api-key-hint" id="api-key-hint">Enter your <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> key to enable live AI responses.</p>
           </div>
         </div>

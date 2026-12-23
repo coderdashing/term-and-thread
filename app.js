@@ -3,7 +3,9 @@
 function GenerateRecommendations() {
   generateRecommendations();
 }
-
+function safeGetStoredKey(key) {
+  try { return localStorage.getItem(key) || ''; } catch { return ''; }
+}
 
 // ===== APP STATE =====
 const state = {
@@ -3665,7 +3667,7 @@ function initApiKeyPanel() {
   const input = document.getElementById('gemini-api-key-input');
   const hint  = document.getElementById('api-key-hint');
   if (!input || !hint) return;
-  const saved = localStorage.getItem('GEMINI_API_KEY') || '';
+  const saved = safeGetStoredKey('GEMINI_API_KEY') || '';
   if (saved) {
     input.value = saved;
     hint.innerHTML = '✅ <strong>Key active.</strong> AI responses enabled. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Change key</a>';
@@ -3815,7 +3817,7 @@ function getChatAiConfig() {
   const geminiKey = String(
     window.GEMINI_API_KEY ||
     window.GOOGLE_API_KEY ||
-    localStorage.getItem('GEMINI_API_KEY') ||
+    safeGetStoredKey('GEMINI_API_KEY') ||
     ''
   ).trim();
   if (!geminiKey) return null;
