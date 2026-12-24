@@ -478,13 +478,14 @@
             <button class="topic-chip" onclick="sendQuickQuestion(this)">What are the hardest courses?</button>
           </div>
           <div class="chat-api-panel" id="chat-api-panel">
-            <p class="topics-label">Gemini API Key</p>
+            <p class="topics-label">AI API Key</p>
             <form class="api-key-row" onsubmit="event.preventDefault(); saveGeminiKey();">              <input type="password" id="gemini-api-key-input" class="api-key-input"
-                placeholder="AIza…" autocomplete="off" spellcheck="false" />
+                placeholder="AIza… / sk-… / sk-ant-… / gsk_…" autocomplete="off" spellcheck="false"
+                oninput="previewApiKeyProvider(this.value)" />
               <button class="api-key-save-btn" type="submit" id="gemini-api-key-save" >Save</button>
               <button class="api-key-save-btn" type="button" id="gemini-api-key-check" onclick="checkAiHealth()" title="Test API connection and get a data accuracy summary" style="background:var(--accent2,#7c3aed);">Check AI</button>
             </form>
-            <p class="api-key-hint" id="api-key-hint">Enter your <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> key to enable live AI responses.</p>
+            <p class="api-key-hint" id="api-key-hint">Paste a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Gemini</a>, OpenAI, Anthropic, Groq, or OpenRouter key — the API is detected automatically, with built-in APIs/planner used as fallback.</p>
           </div>
         </div>
         <div class="chat-main">

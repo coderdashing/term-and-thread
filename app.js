@@ -1605,11 +1605,12 @@ async function addQuickCustomCourse() {
   } else {
     // Not found in local preset catalog — check if AI API is available
     const cfg = getChatAiConfig();
-    if (cfg && cfg.provider === 'gemini') {
+    if (cfg) {
+      const providerLabel = getProviderLabel(cfg.provider);
       if (statusEl) {
         statusEl.style.display = 'block';
         statusEl.style.color = '#fbbf24';
-        statusEl.innerHTML = `⏳ <em>${rawCode}</em> not in local catalog list. Checking Gemini AI for catalog details at ${collegeName}…`;
+        statusEl.innerHTML = `⏳ <em>${rawCode}</em> not in local catalog list. Checking ${escHtml(providerLabel)} for catalog details at ${collegeName}…`;
       }
       try {
         const aiResult = await lookupCourseWithAI(rawCode, collegeName, majorName);
@@ -1624,12 +1625,12 @@ async function addQuickCustomCourse() {
         }
       } catch (err) {
         finalName = finalName || rawCode;
-        statusMessage = `⚠️ <strong>AI Connection Error:</strong> Could not verify <em>${rawCode}</em> via Gemini API (${escHtml(err?.message || 'Offline or quota limit')}). Added as custom ${finalCredits}-unit course.`;
+        statusMessage = `⚠️ <strong>AI Connection Error:</strong> Could not verify <em>${rawCode}</em> via ${escHtml(providerLabel)} (${escHtml(err?.message || 'Offline or quota limit')}). Added as custom ${finalCredits}-unit course.`;
       }
     } else {
       // No API key configured
       finalName = finalName || rawCode;
-      statusMessage = `ℹ️ <strong>Not in preset catalog:</strong> Added <em>${rawCode}</em> as a custom ${finalCredits}-unit course. <em>(Save a Gemini key in AI Advisor tab for live AI catalog verification)</em>`;
+      statusMessage = `ℹ️ <strong>Not in preset catalog:</strong> Added <em>${rawCode}</em> as a custom ${finalCredits}-unit course. <em>(Save an API key in AI Advisor tab for live AI catalog verification)</em>`;
     }
   }
 
@@ -3113,10 +3114,10 @@ function checkTermCourseStatus(termId) {
     msg = `✅ <strong>Recognized in Local Catalog:</strong> ${rawCode} — ${escHtml(found.name)} (${found.credits} cr)`;
   } else {
     const cfg = getChatAiConfig();
-    if (cfg && cfg.provider === 'gemini') {
-      msg = `ℹ️ <em>${rawCode}</em> is not in local preset catalog. Clicking '+ Add to Term' will check Gemini AI for catalog details at ${collegeName}.`;
+    if (cfg) {
+      msg = `ℹ️ <em>${rawCode}</em> is not in local preset catalog. Clicking '+ Add to Term' will check ${escHtml(getProviderLabel(cfg.provider))} for catalog details at ${collegeName}.`;
     } else {
-      msg = `⚠️ <em>${rawCode}</em> is not in local preset catalog (will add as custom 4-unit course). Save a Gemini key in AI Advisor for live catalog verification.`;
+      msg = `⚠️ <em>${rawCode}</em> is not in local preset catalog (will add as custom 4-unit course). Save an API key in AI Advisor for live catalog verification.`;
     }
   }
 
@@ -3248,11 +3249,12 @@ async function addCustomCourseToTerm(termId) {
   } else {
     // Not found in local preset catalog — check if AI API is available
     const cfg = getChatAiConfig();
-    if (cfg && cfg.provider === 'gemini') {
+    if (cfg) {
+      const providerLabel = getProviderLabel(cfg.provider);
       if (statusEl) {
         statusEl.style.display = 'block';
         statusEl.style.color = '#fbbf24';
-        statusEl.innerHTML = `⏳ <em>${rawCode}</em> not in local catalog list. Checking Gemini AI for catalog details at ${collegeName}…`;
+        statusEl.innerHTML = `⏳ <em>${rawCode}</em> not in local catalog list. Checking ${escHtml(providerLabel)} for catalog details at ${collegeName}…`;
       }
       try {
         const aiResult = await lookupCourseWithAI(rawCode, collegeName, majorName);
@@ -3266,12 +3268,12 @@ async function addCustomCourseToTerm(termId) {
         }
       } catch (err) {
         finalName = userTitle || rawCode;
-        statusMessage = `⚠️ <strong>AI Connection Error:</strong> Could not verify <em>${rawCode}</em> via Gemini API (${escHtml(err?.message || 'Offline or quota limit')}). Added as custom ${finalCredits}-unit course.`;
+        statusMessage = `⚠️ <strong>AI Connection Error:</strong> Could not verify <em>${rawCode}</em> via ${escHtml(providerLabel)} (${escHtml(err?.message || 'Offline or quota limit')}). Added as custom ${finalCredits}-unit course.`;
       }
     } else {
       // No API key configured
       finalName = userTitle || rawCode;
-      statusMessage = `ℹ️ <strong>Not in preset catalog:</strong> Added <em>${rawCode}</em> as custom ${finalCredits}-unit course. <em>(Save a Gemini key in AI Advisor tab for live AI catalog verification)</em>`;
+      statusMessage = `ℹ️ <strong>Not in preset catalog:</strong> Added <em>${rawCode}</em> as custom ${finalCredits}-unit course. <em>(Save an API key in AI Advisor tab for live AI catalog verification)</em>`;
     }
   }
 
@@ -3662,17 +3664,110 @@ function sendQuickQuestion(btn) {
   setTimeout(sendChatMessage, 100);
 }
 
-// ── Gemini API key management ────────────────────────────────
+// ── Multi-provider AI key detection & management ──────────────
+const AI_API_KEY_STORAGE = 'AI_API_KEY';
+
+const AI_PROVIDERS = {
+  gemini: {
+    label: 'Google Gemini',
+    models: GEMINI_MODEL_FALLBACKS,
+    storageKey: 'GEMINI_API_KEY',
+    keyUrl: 'https://aistudio.google.com/apikey'
+  },
+  openai: {
+    label: 'OpenAI',
+    endpoint: 'https://api.openai.com/v1/chat/completions',
+    models: ['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-4o'],
+    storageKey: 'OPENAI_API_KEY',
+    keyUrl: 'https://platform.openai.com/api-keys'
+  },
+  anthropic: {
+    label: 'Anthropic Claude',
+    endpoint: 'https://api.anthropic.com/v1/messages',
+    models: ['claude-haiku-4-5', 'claude-sonnet-4-5', 'claude-3-5-haiku-latest'],
+    storageKey: 'ANTHROPIC_API_KEY',
+    keyUrl: 'https://console.anthropic.com/settings/keys'
+  },
+  groq: {
+    label: 'Groq',
+    endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+    models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
+    storageKey: 'GROQ_API_KEY',
+    keyUrl: 'https://console.groq.com/keys'
+  },
+  openrouter: {
+    label: 'OpenRouter',
+    endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+    models: ['google/gemini-2.5-flash', 'openai/gpt-4o-mini', 'anthropic/claude-3.5-haiku'],
+    storageKey: 'OPENROUTER_API_KEY',
+    keyUrl: 'https://openrouter.ai/keys'
+  },
+  endpoint: {
+    label: 'Built-in Endpoint',
+    models: ['custom-endpoint'],
+    storageKey: '',
+    keyUrl: ''
+  }
+};
+
+function getProviderLabel(provider) {
+  return AI_PROVIDERS[provider]?.label || provider || 'AI';
+}
+
+function detectAiProviderFromKey(rawKey) {
+  const key = String(rawKey || '').trim();
+  if (!key) return null;
+  if (key.startsWith('sk-ant-')) return 'anthropic';
+  if (key.startsWith('sk-or-'))  return 'openrouter';
+  if (key.startsWith('gsk_'))    return 'groq';
+  if (key.startsWith('AIza'))    return 'gemini';
+  if (key.startsWith('sk-'))     return 'openai';
+  return 'gemini';
+}
+
+function getDefaultHintHtml() {
+  return 'Paste a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Gemini</a>, OpenAI, Anthropic, Groq, or OpenRouter key — the API is detected automatically, with built-in APIs/planner used as fallback.';
+}
+
+function previewApiKeyProvider(rawValue) {
+  const hint = document.getElementById('api-key-hint');
+  if (!hint) return;
+  const key = String(rawValue || '').trim();
+  if (!key) {
+    const fallback = getAiConfigCandidates()[0];
+    if (fallback) {
+      hint.innerHTML = `ℹ️ Using built-in fallback: <strong>${escHtml(getProviderLabel(fallback.provider))}</strong>.`;
+      hint.style.color = '';
+    } else {
+      hint.innerHTML = getDefaultHintHtml();
+      hint.style.color = '';
+    }
+    return;
+  }
+  const provider = detectAiProviderFromKey(key);
+  hint.innerHTML = `🔎 Detected <strong>${escHtml(getProviderLabel(provider))}</strong> — click <strong>Save</strong> to activate.`;
+  hint.style.color = '';
+}
+
 function initApiKeyPanel() {
   const input = document.getElementById('gemini-api-key-input');
   const hint  = document.getElementById('api-key-hint');
   if (!input || !hint) return;
-  const saved = safeGetStoredKey('GEMINI_API_KEY') || '';
+  const saved = safeGetStoredKey(AI_API_KEY_STORAGE) || safeGetStoredKey('GEMINI_API_KEY') || '';
   if (saved) {
+    const provider = detectAiProviderFromKey(saved);
+    const meta = AI_PROVIDERS[provider] || AI_PROVIDERS.gemini;
     input.value = saved;
-    hint.innerHTML = '✅ <strong>Key active.</strong> AI responses enabled. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Change key</a>';
+    hint.innerHTML = `✅ <strong>${escHtml(meta.label)} key active.</strong> Built-in APIs/planner remain available as fallback.`;
     hint.style.color = 'var(--success, #4ade80)';
-    setChatAiStatus('ready', 'AI ready');
+    setChatAiStatus('ready', `AI ready · ${meta.label}`);
+    return;
+  }
+  const fallback = getAiConfigCandidates()[0];
+  if (fallback) {
+    hint.innerHTML = `✅ Using built-in <strong>${escHtml(getProviderLabel(fallback.provider))}</strong> fallback. Paste your own key to override.`;
+    hint.style.color = 'var(--success, #4ade80)';
+    setChatAiStatus('ready', `AI ready · ${getProviderLabel(fallback.provider)} (built-in)`);
   }
 }
 
@@ -3684,22 +3779,37 @@ function saveGeminiKey() {
   const key = input.value.trim();
   try {
     if (!key) {
+      localStorage.removeItem(AI_API_KEY_STORAGE);
       localStorage.removeItem('GEMINI_API_KEY');
-      hint.innerHTML = 'Key cleared. Enter a new <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> key to enable AI.';
-      hint.style.color = '';
-      setChatAiStatus('fallback', 'Planner fallback');
-      showUserAlert('Gemini API key cleared.', 'info');
+      const fallback = getAiConfigCandidates()[0];
+      if (fallback) {
+        hint.innerHTML = `Key cleared. Falling back to built-in <strong>${escHtml(getProviderLabel(fallback.provider))}</strong>.`;
+        hint.style.color = '';
+        setChatAiStatus('ready', `AI ready · ${getProviderLabel(fallback.provider)} (built-in)`);
+        showUserAlert(`Custom API key cleared. Using built-in ${getProviderLabel(fallback.provider)} fallback.`, 'info');
+      } else {
+        hint.innerHTML = 'Key cleared. ' + getDefaultHintHtml();
+        hint.style.color = '';
+        setChatAiStatus('fallback', 'Planner fallback');
+        showUserAlert('API key cleared.', 'info');
+      }
       return;
     }
-    localStorage.setItem('GEMINI_API_KEY', key);
+    const provider = detectAiProviderFromKey(key);
+    localStorage.setItem(AI_API_KEY_STORAGE, key);
+    if (provider === 'gemini') {
+      localStorage.setItem('GEMINI_API_KEY', key);
+    } else {
+      localStorage.removeItem('GEMINI_API_KEY');
+    }
+    const label = getProviderLabel(provider);
+    hint.innerHTML = `✅ <strong>${escHtml(label)} key saved!</strong> Built-in APIs/planner will be used as fallback.`;
+    hint.style.color = 'var(--success, #4ade80)';
+    if (btn) { btn.textContent = 'Saved ✓'; setTimeout(() => { btn.textContent = 'Save'; }, 1800); }
+    setChatAiStatus('ready', `AI ready · ${label}`);
   } catch (err) {
     showUserAlert('Browser storage is blocked in this window — your API key could not be saved locally.', 'error');
-    return;
   }
-  hint.innerHTML = '✅ <strong>Key saved!</strong> AI responses are now enabled.';
-  hint.style.color = 'var(--success, #4ade80)';
-  if (btn) { btn.textContent = 'Saved ✓'; setTimeout(() => { btn.textContent = 'Save'; }, 1800); }
-  setChatAiStatus('ready', 'AI ready');
 }
 
 function setChatAiStatus(mode, message) {
@@ -3713,59 +3823,53 @@ function setChatAiStatus(mode, message) {
 async function checkAiHealth() {
   const btn  = document.getElementById('gemini-api-key-check');
   const hint = document.getElementById('api-key-hint');
-  const cfg  = getChatAiConfig();
+  const candidates = getAiConfigCandidates();
 
-  console.log('[checkAiHealth] cfg:', cfg ? { ...cfg, apiKey: cfg.apiKey ? '***' : '' } : null);
+  console.log('[checkAiHealth] candidates:', candidates.map(c => ({ provider: c.provider, source: c.source })));
 
   // Immediately switch to chat and show a status message — proves the button fired
   switchTab('chat');
 
-  if (!cfg) {
+  if (!candidates.length) {
     if (hint) { hint.textContent = '⚠️ No API key saved.'; hint.style.color = 'orange'; }
-    appendAssistantMsg('⚠️ <strong>Check AI:</strong> No API key found. Enter your Gemini key and click Save first.');
+    appendAssistantMsg('⚠️ <strong>Check AI:</strong> No API key or built-in endpoint found. Paste your key (Gemini, OpenAI, Anthropic, Groq, or OpenRouter) and click Save first.');
     return;
   }
 
-  if (cfg.provider === 'endpoint') {
-    appendAssistantMsg('ℹ️ <strong>Check AI:</strong> Custom endpoint detected — health check requires a direct Gemini API key.');
-    return;
-  }
+  const orderLabel = candidates.map(c => `${getProviderLabel(c.provider)} (${c.source})`).join(' → ');
+  appendAssistantMsg(`🔄 <strong>Check AI:</strong> Trying ${escHtml(orderLabel)}…`);
 
-  appendAssistantMsg(`🔄 <strong>Check AI:</strong> Trying models: ${GEMINI_MODEL_FALLBACKS.join(' → ')}…`);
-
-  // Update UI to "checking…"
   if (btn)  { btn.textContent = 'Checking…'; btn.disabled = true; }
-  if (hint) { hint.textContent = 'Testing connection to Gemini API…'; hint.style.color = ''; }
+  if (hint) { hint.textContent = 'Testing connection to AI API…'; hint.style.color = ''; }
   setChatAiStatus('fallback', 'AI health check…');
 
-  console.log('[checkAiHealth] Step 1: ping with fallback chain');
-
-  // Step 1: Ping with fallback chain
   let usedModel = '';
+  let usedProvider = '';
+  let usedFallback = false;
   try {
-    const { data, model: m } = await callGeminiWithFallback(cfg.apiKey, {
-      contents: [{ role: 'user', parts: [{ text: 'Reply with only: OK' }] }],
-      generationConfig: { temperature: AI_TEMPERATURE, maxOutputTokens: 512 }
+    const res = await callAiWithFallback('Reply with only: OK', {
+      temperature: AI_TEMPERATURE,
+      maxOutputTokens: 512,
+      timeoutMs: AI_CHAT_TIMEOUT_MS
     });
-    const pong = extractGeminiCandidateText(data);
-    console.log(`[checkAiHealth] Ping OK via ${m}:`, pong);
-    if (!pong) {
+    if (!res.text) {
       throw Object.assign(new Error('Empty ping response'), { code: 'empty' });
     }
-    usedModel = m;
+    usedModel = res.model;
+    usedProvider = res.provider;
+    usedFallback = res.usedFallback;
   } catch (err) {
     const details = classifyAiError(err);
     console.error('[checkAiHealth] Ping failed:', err);
     if (hint) { hint.textContent = '❌ Connection failed'; hint.style.color = 'var(--error, #f87171)'; }
     if (btn)  { btn.textContent = 'Check AI'; btn.disabled = false; }
     setChatAiStatus('error', 'AI error');
-    appendAssistantMsg(`❌ <strong>Check AI — Connection Failed</strong><br>${escHtml(details.chatMessage)}<br><small>Tried: ${GEMINI_MODEL_FALLBACKS.join(', ')}</small>`);
+    appendAssistantMsg(`❌ <strong>Check AI — Connection Failed</strong><br>${escHtml(details.chatMessage)}<br><small>Tried: ${escHtml(orderLabel)}</small>`);
     return;
   }
 
-  // Step 2: API is alive — ask for a data-accuracy summary using the winning model
-  if (hint) { hint.textContent = `✅ Connected via ${usedModel}! Fetching summary…`; hint.style.color = 'var(--success, #4ade80)'; }
-  console.log('[checkAiHealth] Step 2: accuracy summary');
+  const providerLabel = getProviderLabel(usedProvider);
+  if (hint) { hint.textContent = `✅ Connected via ${providerLabel} (${usedModel})! Fetching summary…`; hint.style.color = 'var(--success, #4ade80)'; }
 
   const college = state.selectedCollege ? state.selectedCollege.name : 'a UC campus';
   const majorName = state.selectedMajor ? (getActiveMajor()?.name ?? state.selectedMajor) : 'Computer Science';
@@ -3773,59 +3877,100 @@ async function checkAiHealth() {
 
   let summaryText = '';
   try {
-    const { data: data2 } = await callGeminiWithFallback(cfg.apiKey, {
-      contents: [{ role: 'user', parts: [{ text: accuracyPrompt }] }],
-      generationConfig: { temperature: 0.3, maxOutputTokens: 1024 }
-    }, usedModel);
-    summaryText = extractGeminiCandidateText(data2);
-    console.log('[checkAiHealth] Summary:', summaryText);
+    const res2 = await callAiWithFallback(accuracyPrompt, {
+      temperature: 0.3,
+      maxOutputTokens: 1024,
+      preferredModel: usedModel
+    });
+    summaryText = res2.text;
   } catch (err) {
     console.warn('[checkAiHealth] Summary fetch failed:', err);
     summaryText = '(Could not fetch accuracy summary, but the API connection is working.)';
   }
 
-  // Show result in chat — only strike through models tried before the winning model
-  const winnerIdx = GEMINI_MODEL_FALLBACKS.indexOf(usedModel);
-  const chainHtml = GEMINI_MODEL_FALLBACKS.map((m, i) => {
-    if (m === usedModel) return `<strong>${escHtml(m)}</strong>`;
-    if (winnerIdx !== -1 && i < winnerIdx) return `<s>${escHtml(m)}</s>`;
-    return escHtml(m);
-  }).join(' → ');
+  const fallbackNote = usedFallback ? ' <em>(built-in fallback used)</em>' : '';
   appendAssistantMsg(
-    `<strong>✅ AI Connection: OK</strong> — via <em>${escHtml(usedModel)}</em><br>` +
-    `<small>Fallback chain: ${chainHtml}</small><br><br>` +
+    `<strong>✅ AI Connection: OK</strong> — via <em>${escHtml(providerLabel)} · ${escHtml(usedModel)}</em>${fallbackNote}<br>` +
+    `<small>Fallback order: ${escHtml(orderLabel)}</small><br><br>` +
     `<strong>📋 Data Accuracy Note (AI-generated):</strong><br>${escHtml(summaryText)}`
   );
 
-  // Reset button
   if (btn)  { btn.textContent = 'Check AI'; btn.disabled = false; }
-  if (hint) { hint.innerHTML = `✅ <strong>Key active</strong> — using <em>${escHtml(usedModel)}</em>. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Change key</a>`; hint.style.color = 'var(--success, #4ade80)'; }
+  if (hint) {
+    hint.innerHTML = `✅ <strong>${escHtml(providerLabel)} active</strong> — using <em>${escHtml(usedModel)}</em>${fallbackNote}.`;
+    hint.style.color = 'var(--success, #4ade80)';
+  }
   setChatAiStatus('ready', `AI ready · ${usedModel}`);
 }
 
 
-function getChatAiConfig() {
-  const endpoint = String(window.AI_ENDPOINT || '').trim();
+function getAiConfigCandidates() {
+  const candidates = [];
+  const seen = new Set();
+  const push = (cfg) => {
+    if (!cfg) return;
+    const dedupeKey = cfg.provider === 'endpoint'
+      ? `endpoint:${cfg.endpoint}`
+      : `${cfg.provider}:${cfg.apiKey}`;
+    if (seen.has(dedupeKey)) return;
+    seen.add(dedupeKey);
+    candidates.push(cfg);
+  };
 
+  // 1. Primary: user-inputted key saved in AI Advisor (auto-detected provider)
+  const userKey = String(safeGetStoredKey(AI_API_KEY_STORAGE) || safeGetStoredKey('GEMINI_API_KEY') || '').trim();
+  if (userKey) {
+    const provider = detectAiProviderFromKey(userKey);
+    push({
+      provider,
+      apiKey: userKey,
+      source: 'user key',
+      models: AI_PROVIDERS[provider]?.models || GEMINI_MODEL_FALLBACKS
+    });
+  }
+
+  // 2. Built-in / stored fallback APIs (window globals & legacy stored keys)
+  const endpoint = String(window.AI_ENDPOINT || '').trim();
   if (endpoint) {
-    return {
+    push({
       provider: 'endpoint',
       endpoint,
-      apiKey: String(window.AI_ENDPOINT_API_KEY || '').trim()
-    };
+      apiKey: String(window.AI_ENDPOINT_API_KEY || '').trim(),
+      source: 'built-in endpoint',
+      models: ['custom-endpoint']
+    });
   }
-  const geminiKey = String(
-    window.GEMINI_API_KEY ||
-    window.GOOGLE_API_KEY ||
-    safeGetStoredKey('GEMINI_API_KEY') ||
-    ''
-  ).trim();
-  if (!geminiKey) return null;
-  return {
-    provider: 'gemini',
-    apiKey: geminiKey,
-    model: String(window.GEMINI_MODEL || GEMINI_MODEL_FALLBACKS[0]).trim()
-  };
+
+  const builtInSources = [
+    { provider: 'gemini',     key: window.GEMINI_API_KEY || window.GOOGLE_API_KEY },
+    { provider: 'openai',     key: window.OPENAI_API_KEY },
+    { provider: 'anthropic',  key: window.ANTHROPIC_API_KEY },
+    { provider: 'groq',       key: window.GROQ_API_KEY },
+    { provider: 'openrouter', key: window.OPENROUTER_API_KEY },
+    { provider: 'gemini',     key: safeGetStoredKey('GEMINI_API_KEY') },
+    { provider: 'openai',     key: safeGetStoredKey('OPENAI_API_KEY') },
+    { provider: 'anthropic',  key: safeGetStoredKey('ANTHROPIC_API_KEY') },
+    { provider: 'groq',       key: safeGetStoredKey('GROQ_API_KEY') },
+    { provider: 'openrouter', key: safeGetStoredKey('OPENROUTER_API_KEY') }
+  ];
+
+  for (const entry of builtInSources) {
+    const key = String(entry.key || '').trim();
+    if (!key) continue;
+    const provider = entry.provider || detectAiProviderFromKey(key);
+    push({
+      provider,
+      apiKey: key,
+      source: 'built-in fallback',
+      models: AI_PROVIDERS[provider]?.models || GEMINI_MODEL_FALLBACKS
+    });
+  }
+
+  return candidates;
+}
+
+function getChatAiConfig() {
+  return getAiConfigCandidates()[0] || null;
 }
 
 function buildChatPlannerContext() {
@@ -3917,9 +4062,9 @@ async function lookupWithAI(query, schema = '', options = {}) {
   } = options;
 
   const cfg = getChatAiConfig();
-  if (!cfg || cfg.provider !== 'gemini') {
+  if (!cfg) {
     if (throwOnError) {
-      throw Object.assign(new Error('No Gemini API key configured.'), { code: 'missing-config' });
+      throw Object.assign(new Error('No AI API key configured.'), { code: 'missing-config' });
     }
     return null;
   }
@@ -3931,51 +4076,38 @@ async function lookupWithAI(query, schema = '', options = {}) {
     schema ? `Expected JSON schema: ${schema}` : ''
   ].filter(Boolean).join('\n');
 
-  const generationConfig = { temperature: 0.1, maxOutputTokens };
-  if (preferJson) {
-    generationConfig.responseMimeType = 'application/json';
-  }
-
+  const prompt = `${systemPrompt}\n\nQuestion: ${query}`;
   let usedModel = '';
-  let finishReason = '';
+  let usedProvider = '';
   let raw = '';
   try {
-    const { data, model } = await callGeminiWithFallback(
-      cfg.apiKey,
-      {
-        contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\nQuestion: ${query}` }] }],
-        generationConfig
-      },
+    const res = await callAiWithFallback(prompt, {
+      temperature: 0.1,
+      maxOutputTokens,
+      preferJson,
       preferredModel,
       timeoutMs
-    );
-    usedModel = model;
-    finishReason = data?.candidates?.[0]?.finishReason || '';
-    raw = extractGeminiCandidateText(data);
-
-    if (finishReason === 'MAX_TOKENS') {
-      throw Object.assign(
-        new Error(`Response truncated (MAX_TOKENS) on ${usedModel}.`),
-        { code: 'truncated', model: usedModel, finishReason, rawPreview: raw.slice(0, 200) }
-      );
-    }
+    });
+    usedModel = res.model;
+    usedProvider = res.provider;
+    raw = res.text;
     if (!raw) {
       throw Object.assign(
-        new Error(`Empty response from ${usedModel}${finishReason ? ` (finishReason: ${finishReason})` : ''}.`),
-        { code: 'empty', model: usedModel, finishReason }
+        new Error(`Empty response from ${usedModel || usedProvider}.`),
+        { code: 'empty', model: usedModel }
       );
     }
     return parseJsonFromAiText(raw);
   } catch (err) {
     console.warn('lookupWithAI failed:', {
+      provider: usedProvider || undefined,
       model: usedModel || undefined,
-      finishReason: finishReason || undefined,
       error: err?.message || err,
       rawPreview: raw ? raw.slice(0, 200) : undefined
     });
     if (throwOnError) {
       if (err instanceof SyntaxError) {
-        const parseErr = new Error(`Malformed JSON from ${usedModel || 'Gemini'}: ${err.message}`);
+        const parseErr = new Error(`Malformed JSON from ${usedModel || getProviderLabel(usedProvider)}: ${err.message}`);
         parseErr.code = 'invalid-json';
         throw parseErr;
       }
@@ -4047,10 +4179,10 @@ async function fetchCourseRequirementsFromAI() {
 
   // --- Guard: API key ---
   const cfg = getChatAiConfig();
-  if (!cfg || cfg.provider !== 'gemini') {
-    if (statusEl) statusEl.textContent = '⚠️ No Gemini API key — save one in the AI Advisor tab.';
-    showUserAlert('Save a Gemini API key in the AI Advisor tab first to fetch requirements with AI.', 'warning');
-    console.warn('[AI Requirements] No Gemini API key configured.');
+  if (!cfg) {
+    if (statusEl) statusEl.textContent = '⚠️ No AI API key — save one in the AI Advisor tab.';
+    showUserAlert('Save an API key in the AI Advisor tab first to fetch requirements with AI.', 'warning');
+    console.warn('[AI Requirements] No AI API key configured.');
     return;
   }
 
@@ -4300,27 +4432,179 @@ async function callGeminiWithFallback(apiKey, body, preferredModel = '', timeout
   throw lastErr || new Error('All Gemini models in fallback list failed.');
 }
 
-async function requestAiText(userInput, context, cfg) {
-  const prompt = buildAiPrompt(userInput, context);
-  if (cfg.provider === 'endpoint') {
-    const headers = { 'Content-Type': 'application/json' };
-    if (cfg.apiKey) headers['x-api-key'] = cfg.apiKey;
-    const data = await fetchJsonWithTimeout(cfg.endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ message: userInput, prompt, context })
-    });
-    const text = extractAiTextFromResponse(data, ['reply', 'text', 'message', 'output']);
-    return { text, model: 'custom-endpoint' };
+async function callOpenAiCompatibleWithFallback(cfg, prompt, options = {}) {
+  const {
+    temperature = AI_TEMPERATURE,
+    maxOutputTokens = AI_MAX_OUTPUT_TOKENS,
+    preferJson = false,
+    preferredModel = '',
+    timeoutMs = AI_CHAT_TIMEOUT_MS
+  } = options;
+  const meta = AI_PROVIDERS[cfg.provider];
+  const baseModels = cfg.models?.length ? cfg.models : (meta?.models || []);
+  const modelList = preferredModel && baseModels.includes(preferredModel)
+    ? [preferredModel, ...baseModels.filter(m => m !== preferredModel)]
+    : baseModels;
+
+  let lastErr = null;
+  for (const model of modelList) {
+    const body = {
+      model,
+      messages: [{ role: 'user', content: prompt }],
+      temperature,
+      max_tokens: maxOutputTokens
+    };
+    if (preferJson && cfg.provider === 'openai') {
+      body.response_format = { type: 'json_object' };
+    }
+    try {
+      const headers = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${cfg.apiKey}`
+      };
+      const data = await fetchJsonWithTimeout(meta.endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body)
+      }, timeoutMs);
+      const text = String(data?.choices?.[0]?.message?.content || '').trim();
+      return { text, model };
+    } catch (err) {
+      const isFallbackHttp = err?.code === 'http' && (err?.status === 404 || err?.status === 429 || err?.status === 503);
+      const isTimeout = err?.code === 'timeout';
+      if (isFallbackHttp || isTimeout) {
+        console.warn(`[callOpenAiCompatibleWithFallback] ${cfg.provider} model "${model}" failed (${err.status || err.code}), trying next…`);
+        lastErr = err;
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr || new Error(`All ${getProviderLabel(cfg.provider)} models failed.`);
+}
+
+async function callAnthropicWithFallback(cfg, prompt, options = {}) {
+  const {
+    temperature = AI_TEMPERATURE,
+    maxOutputTokens = AI_MAX_OUTPUT_TOKENS,
+    preferredModel = '',
+    timeoutMs = AI_CHAT_TIMEOUT_MS
+  } = options;
+  const meta = AI_PROVIDERS.anthropic;
+  const baseModels = cfg.models?.length ? cfg.models : meta.models;
+  const modelList = preferredModel && baseModels.includes(preferredModel)
+    ? [preferredModel, ...baseModels.filter(m => m !== preferredModel)]
+    : baseModels;
+
+  let lastErr = null;
+  for (const model of modelList) {
+    try {
+      const data = await fetchJsonWithTimeout(meta.endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': cfg.apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: maxOutputTokens,
+          temperature,
+          messages: [{ role: 'user', content: prompt }]
+        })
+      }, timeoutMs);
+      const text = (data?.content || [])
+        .filter(block => block?.type === 'text' && typeof block?.text === 'string')
+        .map(block => block.text)
+        .join('\n')
+        .trim();
+      return { text, model };
+    } catch (err) {
+      const isFallbackHttp = err?.code === 'http' && (err?.status === 404 || err?.status === 429 || err?.status === 503);
+      const isTimeout = err?.code === 'timeout';
+      if (isFallbackHttp || isTimeout) {
+        console.warn(`[callAnthropicWithFallback] model "${model}" failed (${err.status || err.code}), trying next…`);
+        lastErr = err;
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr || new Error('All Anthropic models failed.');
+}
+
+async function callAiWithFallback(prompt, options = {}) {
+  const {
+    temperature = AI_TEMPERATURE,
+    maxOutputTokens = AI_MAX_OUTPUT_TOKENS,
+    preferJson = false,
+    preferredModel = '',
+    timeoutMs = AI_CHAT_TIMEOUT_MS,
+    context = null,
+    userInput = ''
+  } = options;
+
+  const candidates = getAiConfigCandidates();
+  if (!candidates.length) {
+    throw Object.assign(new Error('No AI API key configured.'), { code: 'missing-config' });
   }
 
-  const { data, model: usedModel } = await callGeminiWithFallback(cfg.apiKey, {
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { temperature: AI_TEMPERATURE, maxOutputTokens: AI_MAX_OUTPUT_TOKENS }
+  let lastErr = null;
+  for (let i = 0; i < candidates.length; i++) {
+    const cfg = candidates[i];
+    try {
+      if (cfg.provider === 'endpoint') {
+        const headers = { 'Content-Type': 'application/json' };
+        if (cfg.apiKey) headers['x-api-key'] = cfg.apiKey;
+        const data = await fetchJsonWithTimeout(cfg.endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ message: userInput, prompt, context })
+        }, timeoutMs);
+        const text = extractAiTextFromResponse(data, ['reply', 'text', 'message', 'output']) || '';
+        return { text, model: 'custom-endpoint', provider: 'endpoint', source: cfg.source, usedFallback: i > 0 };
+      }
+      if (cfg.provider === 'gemini') {
+        const generationConfig = { temperature, maxOutputTokens };
+        if (preferJson) generationConfig.responseMimeType = 'application/json';
+        const { data, model } = await callGeminiWithFallback(cfg.apiKey, {
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig
+        }, preferredModel, timeoutMs);
+        const finishReason = data?.candidates?.[0]?.finishReason || '';
+        const text = extractGeminiCandidateText(data);
+        if (preferJson && finishReason === 'MAX_TOKENS') {
+          throw Object.assign(new Error(`Response truncated (MAX_TOKENS) on ${model}.`), { code: 'truncated', model, finishReason });
+        }
+        return { text, model, provider: 'gemini', source: cfg.source, usedFallback: i > 0 };
+      }
+      if (cfg.provider === 'anthropic') {
+        const { text, model } = await callAnthropicWithFallback(cfg, prompt, { temperature, maxOutputTokens, preferredModel, timeoutMs });
+        return { text, model, provider: 'anthropic', source: cfg.source, usedFallback: i > 0 };
+      }
+      if (cfg.provider === 'openai' || cfg.provider === 'groq' || cfg.provider === 'openrouter') {
+        const { text, model } = await callOpenAiCompatibleWithFallback(cfg, prompt, { temperature, maxOutputTokens, preferJson, preferredModel, timeoutMs });
+        return { text, model, provider: cfg.provider, source: cfg.source, usedFallback: i > 0 };
+      }
+    } catch (err) {
+      lastErr = err;
+      console.warn(`[callAiWithFallback] ${cfg.provider} (${cfg.source}) failed, trying next fallback…`, err?.message || err);
+    }
+  }
+  throw lastErr || new Error('All configured AI providers failed.');
+}
+
+async function requestAiText(userInput, context) {
+  const prompt = buildAiPrompt(userInput, context);
+  const res = await callAiWithFallback(prompt, {
+    temperature: AI_TEMPERATURE,
+    maxOutputTokens: AI_MAX_OUTPUT_TOKENS,
+    userInput,
+    context
   });
-  console.log(`[requestAiText] Responded with model: ${usedModel}`);
-  const text = extractGeminiCandidateText(data);
-  return { text, model: usedModel };
+  console.log(`[requestAiText] Responded with ${res.provider} / ${res.model} (${res.source})`);
+  return res;
 }
 
 function extractAiTextFromResponse(payload, fields) {
@@ -4408,10 +4692,12 @@ async function getAssistantResponseHtml(userInput) {
   }
   try {
     const context = buildChatPlannerContext();
-    const { text: aiText, model: usedModel } = await requestAiText(userInput, context, cfg);
+    const { text: aiText, model: usedModel, provider: usedProvider, usedFallback } = await requestAiText(userInput, context, cfg);
     if (!aiText) throw new Error('No AI text returned');
-    setChatAiStatus('ready', `AI ready · ${usedModel}`);
-    return formatAiTextAsHtml(aiText) + `<br><br><small style="opacity: 0.7; font-size: 11px;">⚡ Model: <strong>${escHtml(usedModel)}</strong></small>`;
+    const providerLabel = getProviderLabel(usedProvider);
+    const fallbackBadge = usedFallback ? ' · fallback' : '';
+    setChatAiStatus('ready', `AI ready · ${usedModel}${fallbackBadge}`);
+    return formatAiTextAsHtml(aiText) + `<br><br><small style="opacity: 0.7; font-size: 11px;">⚡ Model: <strong>${escHtml(providerLabel)} · ${escHtml(usedModel)}</strong>${usedFallback ? ' (built-in fallback)' : ''}</small>`;
   } catch (err) {
     const details = classifyAiError(err);
     console.warn('AI chat unavailable, using local fallback:', err);
@@ -4686,6 +4972,7 @@ Object.assign(window, {
   sendChatMessage,
   sendQuickQuestion,
   saveGeminiKey,
+  previewApiKeyProvider,
   checkAiHealth,
 
   // AI course/university lookup
